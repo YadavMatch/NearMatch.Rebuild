@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.nearmatch.rebuild",
-      "icon": "./assets/expo.icon",
+      "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -37,7 +37,30 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "NearMatch uses your location to show you people nearby and to tell them roughly how far away you are. Your exact location is never shown to anyone."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NearMatch needs your photos so you can choose a picture for your profile.",
+          "cameraPermission": "NearMatch needs your camera so you can take a picture for your profile.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#D1674A",
+          "defaultChannel": "messages",
+          "enableRemoteNotifications": true
+        }
+      ],
+      "./plugins/disable-sandboxing.js"
     ],
     "experiments": {
       "typedRoutes": true,

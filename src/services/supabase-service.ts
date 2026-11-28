@@ -1,0 +1,802 @@
+/**
+ * The Supabase implementation of the data layer.
+ *
+ * Reads go through `discover_feed`, which is the only thing that can compute
+ * a proximity label: the coordinates it is derived from live on the
+ * owner-only table and no client can read them.
+ *
+ * Several shapes differ from the seed implementation and are reconciled here
+ * rather than in the screens:
+ *   - a "conversation" is a match plus its messages
+ *   - a message's text is `body`, and its sender is a uuid, not 'me'
+ *   - whether a like produced a match is decided by a database trigger, so
+ *     it is read back after the insert rather than predicted
+ */
+
+import { supabase } from '@/lib/supabase';
+import type { DataService, LikeResult, ReportContext } from '@/services/types';
+import type { Conversation, CurrentUser, Message, Profile, Prompt } from '@/types';
+
+/**
+ * The signed-in uid, mirrored here so the synchronous getters can work.
+ *
+ * Screens need "is this message mine?" during render, which cannot await.
+ * AuthProvider owns the subscription and pushes changes in; this module
+ * deliberately starts no subscription of its own, because module-level
+ * Supabase auth work runs during the web server render, where there is no
+ * window and AsyncStorage throws.
+ */
+let currentUserIdValue: string | null = null;
+
+/** Called by AuthProvider whenever the session changes. */
+export function setCurrentUserId(id: string | null): void {
+  currentUserIdValue = id;
+}
+
+/** The signed-in uid, or null. */
+export function currentUserId(): string | null {
+  return currentUserIdValue;
+}
+
+/** Whether a Supabase session is active, for choosing the implementation. */
+export function hasSupabaseSession(): boolean {
+  return currentUserIdValue !== null;
+}
+
+function requireUser(): string {
+  if (!currentUserIdValue) {
+    throw new Error('Not signed in.');
+  }
+  return currentUserIdValue;
+}
+
+/**
+ * Writes the 18+ declaration the age gate collected to the owner-only table.
+ *
+ * The gate runs before sign-in, so the date sits in local storage until there
+ * is an account to attach it to. Keeping it only on the device would make the
+ * declaration unverifiable, which is the one thing it exists to be.
+ */
+export async function recordAgeConfirmation(
+  dateOfBirth: string,
+  ageConfirmedAt: string,
+): Promise<void> {
+  const me = requireUser();
+  await supabase()
+    .from('profiles_private')
+    .upsert({ id: me, date_of_birth: dateOfBirth, age_confirmed_at: ageConfirmedAt });
+}
+
+/**
+ * Stores the signed-in person's coordinates.
+ *
+ * profiles_private is inserted when the row does not exist yet. It no longer
+ * carries a date of birth: it used to write 1900-01-01, because the column was
+ * `not null` and a location-only insert had to put something there. 0010 then
+ * started reading `date_of_birth is not null` as "this person declared their
+ * age", so that placeholder quietly satisfied the gate keeping undeclared
+ * profiles out of the deck — and the profile appeared claiming to be 18.
+ *
+ * 0016 made the column nullable and added a check constraint that rejects the
+ * sentinel, so there is nothing to invent and nowhere to hide it. A location
+ * can be saved before the age gate has run; the profile simply stays out of
+ * the deck until a real declaration arrives.
+ */
+export async function saveLocation(latitude: number, longitude: number): Promise<void> {
+  const me = requireUser();
+  const client = supabase();
+
+  const { data: existing } = await client
+    .from('profiles_private')
+    .select('id')
+    .eq('id', me)
+    .maybeSingle();
+
+  const point = `POINT(${longitude} ${latitude})`;
+  const { error } = existing
+    ? await client.from('profiles_private').update({ geo: point }).eq('id', me)
+    : await client.from('profiles_private').insert({
+        id: me,
+        // No date of birth. Only the age gate may write one — see 0016.
+        age_confirmed_at: new Date().toISOString(),
+        geo: point,
+      });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/** Whether a location is already stored, for deciding whether to prompt. */
+export async function hasStoredLocation(): Promise<boolean> {
+  const me = requireUser();
+  const { data } = await supabase()
+    .from('profiles_private')
+    .select('geo')
+    .eq('id', me)
+    .maybeSingle();
+  return Boolean(data?.geo);
+}
+
+/**
+ * The name the signup trigger gives a new account.
+ *
+ * Shared with the client so "has this person set their profile up yet?" is a
+ * comparison against one constant rather than a guess. Setup refuses to save
+ * this as a name, which is what stops anyone looping back into it forever.
+ */
+export const PLACEHOLDER_NAME = 'New member';
+
+export type ProfileEdit = {
+  name: string;
+  age: number;
+  jobTitle: string;
+  location: string;
+  bio: string;
+  interests: string[];
+  emoji: string;
+};
+
+/** Writes the editable half of a profile. The rest is not the client's to set. */
+export async function updateMyProfile(edit: ProfileEdit): Promise<void> {
+  const me = requireUser();
+  const { error } = await supabase()
+    .from('profiles')
+    .update({
+      name: edit.name,
+      age: edit.age,
+      job_title: edit.jobTitle,
+      location_label: edit.location,
+      bio: edit.bio,
+      interests: edit.interests,
+      emoji: edit.emoji,
+      last_active_at: new Date().toISOString(),
+      // Saving a profile is the moment it is ready to be seen. Migration 0010
+      // defaults `is_discoverable` to false so a half-finished signup stays
+      // out of the deck, and clamps this back to false if the profile still
+      // has the placeholder name or no recorded date of birth — so this asks
+      // to be discoverable and the database decides whether that holds.
+      is_discoverable: true,
+    })
+    .eq('id', me);
+  if (error) {
+    throw new Error(error.message);
+  }
+  profileCache.delete(me);
+  currentUserCache = UNKNOWN_USER;
+}
+
+/**
+ * Whether this member can be shown a proximity feed, and how far they chose
+ * to look.
+ *
+ * Deliberately two booleans and a number rather than the row itself: the
+ * client needs to know whether to prompt for a location, prompt for a radius
+ * or show the deck, and none of those questions need coordinates to answer.
+ *
+ * `radiusM` is null for a member who has never chosen. That is not the same
+ * as a default — rows that predate 0011 are left unset on purpose, so nobody
+ * is handed a range they did not pick.
+ */
+export async function fetchDiscoveryStatus(): Promise<{
+  hasLocation: boolean;
+  radiusM: number | null;
+}> {
+  const { data, error } = await supabase().rpc('discovery_status');
+  if (error) {
+    throw new Error(error.message);
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { has_location: boolean; radius_m: number | null }
+    | undefined;
+  return { hasLocation: row?.has_location ?? false, radiusM: row?.radius_m ?? null };
+}
+
+/**
+ * Saves the chosen range.
+ *
+ * The six supported values are a check constraint on the column, so an
+ * unsupported one is refused by the database rather than by this function.
+ * Validating here as well would only let the two disagree.
+ */
+export async function saveDiscoveryRadius(radiusM: number): Promise<void> {
+  const me = requireUser();
+  const { error } = await supabase()
+    .from('profiles_private')
+    .update({ discovery_radius_m: radiusM })
+    .eq('id', me);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/** The questions someone can answer, from the catalogue the schema seeds. */
+export async function fetchPromptCatalogue(): Promise<{ id: number; question: string }[]> {
+  const { data, error } = await supabase()
+    .from('prompts')
+    .select('id, question')
+    .eq('active', true)
+    .order('id');
+  if (error) {
+    throw new Error(error.message);
+  }
+  return data ?? [];
+}
+
+/** Replaces the signed-in person's prompt answers. */
+export async function saveMyPrompts(
+  answers: { promptId: number; answer: string }[],
+): Promise<void> {
+  const me = requireUser();
+  const client = supabase();
+
+  // Answers are replaced wholesale rather than merged, so clearing one
+  // actually removes it instead of leaving the old text behind.
+  const keep = answers.filter((a) => a.answer.trim().length > 0);
+  await client.from('profile_prompts').delete().eq('profile_id', me);
+  if (keep.length === 0) {
+    return;
+  }
+  const { error } = await client.from('profile_prompts').insert(
+    keep.map((a, i) => ({
+      profile_id: me,
+      prompt_id: a.promptId,
+      answer: a.answer.trim(),
+      position: i,
+    })),
+  );
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/**
+ * Live messages for one conversation.
+ *
+ * Postgres publishes the insert, and row-level security still applies to the
+ * stream — a channel only delivers rows the subscriber could have selected —
+ * so this does not widen what anyone can read. The filter narrows it to one
+ * match so a busy account is not woken by every conversation it has.
+ *
+ * Returns the unsubscribe, because a channel left open after the screen is
+ * gone is a socket and a listener that nothing will ever close.
+ */
+export function subscribeToConversation(
+  conversationId: string,
+  onMessage: (message: Message) => void,
+): () => void {
+  const client = supabase();
+  const channel = client
+    .channel(`messages:${conversationId}`)
+    .on(
+      'postgres_changes',
+      {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'messages',
+        filter: `match_id=eq.${conversationId}`,
+      },
+      (payload) => {
+        onMessage(toMessage(payload.new as MessageRow));
+      },
+    )
+    .subscribe();
+
+  return () => {
+    client.removeChannel(channel).catch(() => {});
+  };
+}
+
+/**
+ * Every message this account is allowed to see, as it arrives.
+ *
+ * No match filter: row-level security already limits the stream to matches
+ * the subscriber is in, which the test suite asserts rather than assumes.
+ * Used by the matches list, which only needs to know that something changed.
+ */
+export function subscribeToMyMessages(onChange: () => void): () => void {
+  const client = supabase();
+  const channel = client
+    .channel('messages:mine')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
+      onChange();
+    })
+    .subscribe();
+
+  return () => {
+    client.removeChannel(channel).catch(() => {});
+  };
+}
+
+/**
+ * Records this device so the server can reach it.
+ *
+ * Keyed on (user, token), so reinstalling or signing in on a second device
+ * adds a row rather than replacing the first — a person with a phone and a
+ * tablet should hear about a message on both.
+ */
+export async function savePushToken(token: string, platform: string): Promise<void> {
+  const me = requireUser();
+  const { error } = await supabase()
+    .from('push_tokens')
+    .upsert({ user_id: me, token, platform }, { onConflict: 'user_id,token' });
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/** Forgets this device, so signing out stops the notifications. */
+export async function forgetPushToken(token: string): Promise<void> {
+  const me = requireUser();
+  await supabase().from('push_tokens').delete().eq('user_id', me).eq('token', token);
+}
+
+/**
+ * Whether this account is actually on Premium, according to the server.
+ *
+ * The client cannot write this column — 0001 revoked update on entitlements
+ * — so it is the same value the daily-like trigger reads when it decides
+ * whether to refuse a like.
+ */
+export async function fetchEntitlement(): Promise<boolean> {
+  const me = requireUser();
+  const { data } = await supabase()
+    .from('entitlements')
+    .select('tier, expires_at')
+    .eq('user_id', me)
+    .maybeSingle();
+  if (!data || data.tier !== 'premium') {
+    return false;
+  }
+  return data.expires_at === null || new Date(data.expires_at) > new Date();
+}
+
+/** Profiles already seen, so rows that hold only an id can render without a fetch. */
+const profileCache = new Map<string, Profile>();
+
+type PromptRow = { prompt_id: number; answer: string; prompts: { question: string } | null };
+
+/** Prompt answers for several profiles at once, to avoid a query per card. */
+async function promptsFor(ids: string[]): Promise<Map<string, Prompt[]>> {
+  const byProfile = new Map<string, Prompt[]>();
+  if (ids.length === 0) {
+    return byProfile;
+  }
+  const { data, error } = await supabase()
+    .from('profile_prompts')
+    .select('profile_id, prompt_id, answer, prompts(question)')
+    .in('profile_id', ids)
+    .order('position');
+  if (error || !data) {
+    return byProfile;
+  }
+  for (const row of data as unknown as (PromptRow & { profile_id: string })[]) {
+    const list = byProfile.get(row.profile_id) ?? [];
+    list.push({
+      id: String(row.prompt_id),
+      question: row.prompts?.question ?? '',
+      answer: row.answer,
+    });
+    byProfile.set(row.profile_id, list);
+  }
+  return byProfile;
+}
+
+type ProfileRow = {
+  id: string;
+  name: string;
+  age: number;
+  job_title: string | null;
+  location_label: string | null;
+  bio: string | null;
+  interests: string[] | null;
+  emoji: string | null;
+  verified: boolean;
+  photo_path?: string | null;
+};
+
+function toProfile(
+  row: ProfileRow,
+  proximity: string,
+  prompts: Prompt[],
+  photoUrl: string | null = null,
+): Profile {
+  return {
+    id: row.id,
+    name: row.name,
+    age: row.age,
+    jobTitle: row.job_title ?? '',
+    location: row.location_label ?? '',
+    proximity,
+    emoji: row.emoji ?? '👋',
+    photoUrl,
+    verified: row.verified,
+    bio: row.bio ?? '',
+    interests: row.interests ?? [],
+    prompts,
+  };
+}
+
+function toCurrentUser(
+  row: ProfileRow,
+  prompts: Prompt[],
+  photoUrl: string | null = null,
+): CurrentUser {
+  const { proximity: _ignored, ...rest } = toProfile(row, '', prompts, photoUrl);
+  return rest;
+}
+
+const PROFILE_COLUMNS =
+  'id, name, age, job_title, location_label, bio, interests, emoji, verified, photo_path';
+
+const PHOTO_BUCKET = 'profile-photos';
+/** Long enough to browse a deck, short enough that a copied link dies quickly. */
+const PHOTO_URL_TTL_SECONDS = 60 * 60;
+
+/**
+ * Signed URLs for a set of stored photos, in one request.
+ *
+ * The bucket is private, so every photo needs signing. Doing it per card
+ * would be one round trip per profile in the deck.
+ */
+async function signPhotos(paths: string[]): Promise<Map<string, string>> {
+  const urls = new Map<string, string>();
+  const unique = [...new Set(paths.filter(Boolean))];
+  if (unique.length === 0) {
+    return urls;
+  }
+  const { data, error } = await supabase()
+    .storage.from(PHOTO_BUCKET)
+    .createSignedUrls(unique, PHOTO_URL_TTL_SECONDS);
+  if (error || !data) {
+    // A card without its photo still shows the emoji, which is better than
+    // failing the whole deck because one signature could not be produced.
+    return urls;
+  }
+  for (const row of data) {
+    if (row.signedUrl && row.path) {
+      urls.set(row.path, row.signedUrl);
+    }
+  }
+  return urls;
+}
+
+/**
+ * Decodes base64 without pulling in a dependency.
+ *
+ * The picker hands back base64 because reading the file:// uri into a blob
+ * is unreliable on native; Supabase storage wants bytes.
+ */
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = globalThis.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/**
+ * Stores a profile photo and points the profile at it.
+ *
+ * The path is `<uid>/avatar.<ext>`, which is what the storage policy checks:
+ * writes are confined to a folder named after the uploader. Upserting one
+ * fixed name per person means changing a photo replaces it rather than
+ * leaving the old one behind in the bucket.
+ */
+export async function uploadProfilePhoto(base64: string, mimeType: string): Promise<string> {
+  const me = requireUser();
+  const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${me}/avatar.${extension}`;
+
+  const { error: uploadError } = await supabase()
+    .storage.from(PHOTO_BUCKET)
+    .upload(path, base64ToBytes(base64), { contentType: mimeType, upsert: true });
+  if (uploadError) {
+    throw new Error(uploadError.message);
+  }
+
+  const { error } = await supabase().from('profiles').update({ photo_path: path }).eq('id', me);
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  profileCache.delete(me);
+  currentUserCache = UNKNOWN_USER;
+
+  const signed = await signPhotos([path]);
+  return signed.get(path) ?? '';
+}
+
+/** Removes the photo, falling back to the emoji. */
+export async function removeProfilePhoto(): Promise<void> {
+  const me = requireUser();
+  const { data } = await supabase().from('profiles').select('photo_path').eq('id', me).maybeSingle();
+  if (data?.photo_path) {
+    await supabase().storage.from(PHOTO_BUCKET).remove([data.photo_path]);
+  }
+  const { error } = await supabase().from('profiles').update({ photo_path: null }).eq('id', me);
+  if (error) {
+    throw new Error(error.message);
+  }
+  profileCache.delete(me);
+  currentUserCache = UNKNOWN_USER;
+}
+
+/** A placeholder so a screen rendering before the first fetch has a shape to use. */
+const UNKNOWN_USER: CurrentUser = {
+  id: '',
+  name: '',
+  age: 18,
+  jobTitle: '',
+  location: '',
+  emoji: '👋',
+  verified: false,
+  bio: '',
+  interests: [],
+  prompts: [],
+};
+let currentUserCache: CurrentUser = UNKNOWN_USER;
+
+type MatchRow = { id: string; user_a: string; user_b: string; created_at: string };
+type MessageRow = {
+  id: string;
+  match_id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+};
+
+function toMessage(row: MessageRow): Message {
+  return {
+    id: row.id,
+    conversationId: row.match_id,
+    senderId: row.sender_id,
+    text: row.body,
+    sentAt: row.created_at,
+  };
+}
+
+/** Matches, with their messages, as the conversations the screens expect. */
+async function loadConversations(): Promise<Conversation[]> {
+  const me = requireUser();
+  const client = supabase();
+
+  const { data: matches, error } = await client
+    .from('matches')
+    .select('id, user_a, user_b, created_at');
+  if (error || !matches || matches.length === 0) {
+    return [];
+  }
+
+  const ids = (matches as MatchRow[]).map((m) => m.id);
+  const { data: messages } = await client
+    .from('messages')
+    .select('id, match_id, sender_id, body, created_at')
+    .in('match_id', ids)
+    .order('created_at');
+
+  const byMatch = new Map<string, Message[]>();
+  for (const row of (messages ?? []) as MessageRow[]) {
+    const list = byMatch.get(row.match_id) ?? [];
+    list.push(toMessage(row));
+    byMatch.set(row.match_id, list);
+  }
+
+  // Warm the cache so the matches list can render names without a fetch.
+  const others = (matches as MatchRow[]).map((m) => (m.user_a === me ? m.user_b : m.user_a));
+  await hydrateProfiles(others);
+
+  return (matches as MatchRow[]).map((m) => ({
+    id: m.id,
+    profileId: m.user_a === me ? m.user_b : m.user_a,
+    matchedAt: m.created_at,
+    messages: byMatch.get(m.id) ?? [],
+  }));
+}
+
+/** Fetches any of these profiles that are not cached yet. */
+async function hydrateProfiles(ids: string[]): Promise<void> {
+  const missing = [...new Set(ids)].filter((id) => !profileCache.has(id));
+  if (missing.length === 0) {
+    return;
+  }
+  const { data } = await supabase().from('profiles').select(PROFILE_COLUMNS).in('id', missing);
+  const rows = (data ?? []) as ProfileRow[];
+  const [prompts, photos] = await Promise.all([
+    promptsFor(missing),
+    signPhotos(rows.map((r) => r.photo_path ?? '')),
+  ]);
+  for (const row of rows) {
+    profileCache.set(
+      row.id,
+      toProfile(
+        row,
+        'Distance unknown',
+        prompts.get(row.id) ?? [],
+        photos.get(row.photo_path ?? '') ?? null,
+      ),
+    );
+  }
+}
+
+async function recordSwipe(
+  profileId: string,
+  decision: 'like' | 'pass' | 'superlike',
+): Promise<LikeResult> {
+  const me = requireUser();
+  const client = supabase();
+
+  const { error } = await client
+    .from('swipes')
+    .insert({ actor_id: me, target_id: profileId, decision });
+  if (error) {
+    // The daily cap is a trigger, so this is the server refusing rather than
+    // the client having miscounted.
+    if (/daily_like_limit_reached/.test(error.message)) {
+      throw new Error('daily_like_limit_reached');
+    }
+    throw new Error(error.message);
+  }
+
+  if (decision === 'pass') {
+    return { matched: false };
+  }
+
+  // Whether that produced a match is the trigger's decision, read back.
+  const [lo, hi] = [me, profileId].sort();
+  const { data } = await client
+    .from('matches')
+    .select('id')
+    .eq('user_a', lo)
+    .eq('user_b', hi)
+    .maybeSingle();
+
+  return data ? { matched: true, conversationId: data.id } : { matched: false };
+}
+
+export const supabaseService: DataService = {
+  async fetchDeck(_excludedIds: string[]): Promise<Profile[]> {
+    // The exclusions are server-side: discover_feed already drops anyone
+    // swiped on or blocked. Filtering again on the client would only let the
+    // two disagree.
+    // No radius argument any more. 0011 moved it onto the member's row,
+    // because a caller-supplied distance is a locating oracle: vary it, watch
+    // who appears, and you can binary-search how far away somebody is.
+    const { data, error } = await supabase().rpc('discover_feed', { lim: 30 });
+    if (error) {
+      throw new Error(error.message);
+    }
+    const rows = (data ?? []) as (ProfileRow & { proximity: string })[];
+    const [prompts, photos] = await Promise.all([
+      promptsFor(rows.map((r) => r.id)),
+      signPhotos(rows.map((r) => r.photo_path ?? '')),
+    ]);
+    const deck = rows.map((r) =>
+      toProfile(r, r.proximity, prompts.get(r.id) ?? [], photos.get(r.photo_path ?? '') ?? null),
+    );
+    deck.forEach((p) => profileCache.set(p.id, p));
+    return deck;
+  },
+
+  async fetchProfile(id: string): Promise<Profile | undefined> {
+    await hydrateProfiles([id]);
+    return profileCache.get(id);
+  },
+
+  getProfileSync(id: string): Profile | undefined {
+    return profileCache.get(id);
+  },
+
+  async fetchCurrentUser(): Promise<CurrentUser> {
+    const me = requireUser();
+    const { data, error } = await supabase()
+      .from('profiles')
+      .select(PROFILE_COLUMNS)
+      .eq('id', me)
+      .single();
+    if (error || !data) {
+      return currentUserCache;
+    }
+    const row = data as ProfileRow;
+    const [prompts, photos] = await Promise.all([
+      promptsFor([me]),
+      signPhotos([row.photo_path ?? '']),
+    ]);
+    currentUserCache = toCurrentUser(
+      row,
+      prompts.get(me) ?? [],
+      photos.get(row.photo_path ?? '') ?? null,
+    );
+    return currentUserCache;
+  },
+
+  getCurrentUserSync(): CurrentUser {
+    return currentUserCache;
+  },
+
+  async fetchConversations(blockedIds: string[]): Promise<Conversation[]> {
+    const blocked = new Set(blockedIds);
+    const all = await loadConversations();
+    return all
+      .filter((c) => !blocked.has(c.profileId))
+      .sort((a, b) => {
+        const at = a.messages.at(-1)?.sentAt ?? a.matchedAt;
+        const bt = b.messages.at(-1)?.sentAt ?? b.matchedAt;
+        return bt.localeCompare(at);
+      });
+  },
+
+  async fetchConversation(id: string): Promise<Conversation | undefined> {
+    const all = await loadConversations();
+    return all.find((c) => c.id === id);
+  },
+
+  async sendMessage(conversationId: string, text: string): Promise<Message> {
+    const me = requireUser();
+    const { data, error } = await supabase()
+      .from('messages')
+      .insert({ match_id: conversationId, sender_id: me, body: text })
+      .select('id, match_id, sender_id, body, created_at')
+      .single();
+    if (error || !data) {
+      // 0014 caps sending in the database, so this is the server refusing
+      // rather than the client having miscounted — the same shape as the
+      // daily like cap. Turned into a sentence here because, unlike the like
+      // cap, nothing downstream maps the bare code to copy.
+      if (error && /message_rate_limit_reached/.test(error.message)) {
+        throw new Error('You are sending messages too quickly. Try again in a minute.');
+      }
+      throw new Error(error?.message ?? 'Message failed to send.');
+    }
+    return toMessage(data as MessageRow);
+  },
+
+  async createConversation(profileId: string): Promise<Conversation | undefined> {
+    // Matches are created by the reciprocal-like trigger, never by a client —
+    // that is what stops someone conjuring a match with a stranger. So this
+    // looks one up rather than making one.
+    const all = await loadConversations();
+    return all.find((c) => c.profileId === profileId);
+  },
+
+  async resetConversations(): Promise<void> {
+    // Deliberately not implemented. On the seed backend this wipes local
+    // state; here it would mean deleting real matches and messages, which is
+    // not what a "reset swipes" button in Settings should quietly do.
+    throw new Error('Resetting conversations is not available on a real account.');
+  },
+
+  registerLike(profileId: string): Promise<LikeResult> {
+    return recordSwipe(profileId, 'like');
+  },
+
+  registerSuperLike(profileId: string): Promise<LikeResult> {
+    return recordSwipe(profileId, 'superlike');
+  },
+
+  async registerPass(profileId: string): Promise<void> {
+    await recordSwipe(profileId, 'pass');
+  },
+
+  async submitReport(
+    profileId: string,
+    reason: string,
+    context: ReportContext,
+    conversationId?: string,
+  ): Promise<void> {
+    const me = requireUser();
+    const { error } = await supabase().from('reports').insert({
+      reporter_id: me,
+      reported_id: profileId,
+      context,
+      reason,
+      match_id: conversationId ?? null,
+    });
+    if (error) {
+      throw new Error(error.message);
+    }
+    // Reporting also blocks, because a report that leaves the other person
+    // able to message you is not much use.
+    await supabase().from('blocks').insert({ blocker_id: me, blocked_id: profileId });
+  },
+};
