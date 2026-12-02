@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -47,6 +47,36 @@ export default function DiscoverScreen() {
   // Bumped to refetch deliberately — after a location is set, the feed can
   // finally order by distance and every card gains a real label.
   const [reloadKey, setReloadKey] = useState(0);
+  const statusRef = useRef<{ radiusM: number | null; hasLocation: boolean } | null>(null);
+
+  // If the member updated their discovery radius or location in Settings and
+  // navigated back to Discover, refresh the status and reload the deck.
+  useFocusEffect(
+    useCallback(() => {
+      if (!state.hydrated) {
+        return;
+      }
+      let cancelled = false;
+      fetchDiscoveryStatus()
+        .then((status) => {
+          if (cancelled) {
+            return;
+          }
+          const prev = statusRef.current;
+          statusRef.current = status;
+          setRadiusM(status.radiusM);
+          setHasLocation(status.hasLocation);
+          if (prev && (prev.radiusM !== status.radiusM || prev.hasLocation !== status.hasLocation)) {
+            setDeck(undefined);
+            setReloadKey((n) => n + 1);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }, [state.hydrated]),
+  );
 
   // Widening is never automatic. The offer appears, and the range changes
   // only once the member taps it — then the deck is thrown away and refetched,
@@ -75,6 +105,7 @@ export default function DiscoverScreen() {
     fetchDiscoveryStatus()
       .then((status) => {
         if (!cancelled) {
+          statusRef.current = status;
           setRadiusM(status.radiusM);
           setHasLocation(status.hasLocation);
         }

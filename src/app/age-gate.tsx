@@ -1,7 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  InputAccessoryView,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/pressable-scale';
@@ -16,6 +26,7 @@ import { useDecisions } from '@/store/decisions';
  * setting, and the store listing states it.
  */
 const MIN_AGE = 18;
+const KEYBOARD_ACCESSORY_ID = 'age-gate-number-pad-done';
 
 /**
  * Age declaration, shown once before anything else.
@@ -31,7 +42,7 @@ const MIN_AGE = 18;
  */
 export default function AgeGateScreen() {
   const router = useRouter();
-  const { confirmAge, blockUnderage } = useDecisions();
+  const { state, confirmAge, blockUnderage } = useDecisions();
 
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
@@ -45,7 +56,21 @@ export default function AgeGateScreen() {
   const parsed = useMemo(() => parseDate(day, month, year), [day, month, year]);
   const complete = day.length > 0 && month.length > 0 && year.length === 4;
 
+  // Navigate only after DecisionsContext commits the updated state, so
+  // WelcomeScreen never reads a stale null `ageConfirmedAt` and redirects back.
+  useEffect(() => {
+    if (!state.hydrated) {
+      return;
+    }
+    if (state.underageBlockedAt) {
+      router.replace('/underage');
+    } else if (state.ageConfirmedAt) {
+      router.replace('/welcome');
+    }
+  }, [state.hydrated, state.ageConfirmedAt, state.underageBlockedAt, router]);
+
   async function submit() {
+    Keyboard.dismiss();
     if (!parsed) {
       setError('That date does not look right. Check the day, month and year.');
       return;
@@ -58,12 +83,10 @@ export default function AgeGateScreen() {
     const age = ageOn(parsed, new Date());
     if (age < MIN_AGE) {
       await blockUnderage().catch(() => {});
-      router.replace('/underage');
       return;
     }
 
     await confirmAge(parsed).catch(() => {});
-    router.replace('/welcome');
   }
 
   return (
@@ -76,82 +99,110 @@ export default function AgeGateScreen() {
       />
 
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.content}>
-          <ThemedText style={styles.title} accessibilityRole="header">
-            What&apos;s your date of birth?
-          </ThemedText>
-          <ThemedText style={styles.body}>
-            You must be {MIN_AGE} or older to use {APP_NAME}. We keep your date of birth to
-            confirm this, and your age is never shown to anyone else.
-          </ThemedText>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets>
+            <View style={styles.content}>
+              <ThemedText style={styles.title} accessibilityRole="header">
+                What&apos;s your date of birth?
+              </ThemedText>
+              <ThemedText style={styles.body}>
+                You must be {MIN_AGE} or older to use {APP_NAME}. We keep your date of birth to
+                confirm this, and your age is never shown to anyone else.
+              </ThemedText>
 
-          <View style={styles.fields}>
-            <Field
-              label="Day"
-              value={day}
-              onChange={(v) => {
-                setDay(v);
-                setError(null);
-                if (v.length === 2) {
-                  monthRef.current?.focus();
-                }
-              }}
-              maxLength={2}
-              placeholder="DD"
-            />
-            <Field
-              ref={monthRef}
-              label="Month"
-              value={month}
-              onChange={(v) => {
-                setMonth(v);
-                setError(null);
-                if (v.length === 2) {
-                  yearRef.current?.focus();
-                }
-              }}
-              maxLength={2}
-              placeholder="MM"
-            />
-            <Field
-              ref={yearRef}
-              label="Year"
-              value={year}
-              onChange={(v) => {
-                setYear(v);
-                setError(null);
-              }}
-              maxLength={4}
-              placeholder="YYYY"
-              wide
-            />
-          </View>
+              <View style={styles.fields}>
+                <Field
+                  label="Day"
+                  value={day}
+                  onChange={(v) => {
+                    setDay(v);
+                    setError(null);
+                    if (v.length === 2) {
+                      monthRef.current?.focus();
+                    }
+                  }}
+                  maxLength={2}
+                  placeholder="DD"
+                />
+                <Field
+                  ref={monthRef}
+                  label="Month"
+                  value={month}
+                  onChange={(v) => {
+                    setMonth(v);
+                    setError(null);
+                    if (v.length === 2) {
+                      yearRef.current?.focus();
+                    }
+                  }}
+                  maxLength={2}
+                  placeholder="MM"
+                />
+                <Field
+                  ref={yearRef}
+                  label="Year"
+                  value={year}
+                  onChange={(v) => {
+                    setYear(v);
+                    setError(null);
+                    if (v.length === 4) {
+                      Keyboard.dismiss();
+                    }
+                  }}
+                  maxLength={4}
+                  placeholder="YYYY"
+                  wide
+                />
+              </View>
 
-          {error ? (
-            <ThemedText style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </ThemedText>
-          ) : null}
-        </View>
+              {error ? (
+                <ThemedText style={styles.error} accessibilityLiveRegion="polite">
+                  {error}
+                </ThemedText>
+              ) : null}
 
-        <View style={styles.actions}>
-          <PressableScale
-            onPress={submit}
-            disabled={!complete}
-            accessibilityRole="button"
-            accessibilityLabel={`Confirm I am ${MIN_AGE} or older`}
-            accessibilityState={{ disabled: !complete }}
-            style={[styles.button, { opacity: complete ? 1 : 0.5 }]}>
-            <ThemedText style={styles.buttonLabel}>
-              I&apos;m {MIN_AGE} or older — continue
-            </ThemedText>
-          </PressableScale>
+              <View style={styles.actions}>
+                <PressableScale
+                  onPress={submit}
+                  disabled={!complete}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Confirm I am ${MIN_AGE} or older`}
+                  accessibilityState={{ disabled: !complete }}
+                  style={[styles.button, { opacity: complete ? 1 : 0.5 }]}>
+                  <ThemedText style={styles.buttonLabel}>
+                    I&apos;m {MIN_AGE} or older — continue
+                  </ThemedText>
+                </PressableScale>
 
-          <ThemedText style={styles.legal}>
-            Confirming records the date and time of your declaration.
-          </ThemedText>
-        </View>
+                <ThemedText style={styles.legal}>
+                  Confirming records the date and time of your declaration.
+                </ThemedText>
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
+
+      {Platform.OS === 'ios' ? (
+        <InputAccessoryView nativeID={KEYBOARD_ACCESSORY_ID}>
+          <View style={styles.accessoryBar}>
+            <Pressable
+              onPress={() => Keyboard.dismiss()}
+              accessibilityRole="button"
+              accessibilityLabel="Done"
+              hitSlop={12}
+              style={styles.accessoryButton}>
+              <ThemedText style={styles.accessoryLabel}>Done</ThemedText>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      ) : null}
     </View>
   );
 }
@@ -184,6 +235,7 @@ function Field({
         onChangeText={(v) => onChange(v.replace(/[^0-9]/g, ''))}
         keyboardType="number-pad"
         inputMode="numeric"
+        inputAccessoryViewID={Platform.OS === 'ios' ? KEYBOARD_ACCESSORY_ID : undefined}
         maxLength={maxLength}
         placeholder={placeholder}
         placeholderTextColor="rgba(255,255,255,0.45)"
@@ -199,7 +251,7 @@ function parseDate(day: string, month: string, year: string): Date | null {
   const d = Number(day);
   const m = Number(month);
   const y = Number(year);
-  if (!d || !m || !y || year.length !== 4) {
+  if (!d || !m || !y || year.length !== 4 || y <= 1900) {
     return null;
   }
   if (m < 1 || m > 12 || d < 1 || d > 31) {
@@ -216,15 +268,18 @@ function parseDate(day: string, month: string, year: string): Date | null {
 /** Whole years between two dates, counting the birthday correctly. */
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#241611' },
+  flex: { flex: 1 },
   safeArea: {
     flex: 1,
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.four,
-    justifyContent: 'space-between',
+  },
+  scroll: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: Spacing.four,
   },
   content: {
-    flex: 1,
-    justifyContent: 'center',
     gap: Spacing.three,
   },
   title: {
@@ -272,7 +327,26 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFD9D0',
   },
-  actions: { gap: Spacing.two },
+  actions: { gap: Spacing.two, marginTop: Spacing.three },
+  accessoryBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    backgroundColor: '#2B1B15',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+  },
+  accessoryButton: {
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+  },
+  accessoryLabel: {
+    fontFamily: Fonts.rounded,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   button: {
     minHeight: 54,
     borderRadius: Radius.pill,

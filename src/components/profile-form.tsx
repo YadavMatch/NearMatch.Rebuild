@@ -11,7 +11,17 @@
  */
 
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfilePhoto } from '@/components/profile-photo';
@@ -47,13 +57,20 @@ export function ProfileForm({
   submitLabel,
   onSaved,
   header,
+  footer,
+  hasNavigationHeader = false,
 }: {
   submitLabel: string;
   onSaved: () => void;
   /** Rendered inside the scroll view, so it scrolls away instead of clipping it. */
   header?: ReactNode;
+  /** Rendered below the save button inside the same scroll view (avoids nested ScrollViews). */
+  footer?: ReactNode;
+  /** Set true when mounted inside a Stack screen with a visible navigation header. */
+  hasNavigationHeader?: boolean;
 }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { state } = useDecisions();
 
   const [loaded, setLoaded] = useState(false);
@@ -180,6 +197,7 @@ export function ProfileForm({
   }
 
   async function save() {
+    Keyboard.dismiss();
     const trimmed = name.trim();
     if (trimmed.length === 0) {
       setError('Your name is the one thing people see first.');
@@ -226,12 +244,16 @@ export function ProfileForm({
   };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag">
-      {header}
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' && hasNavigationHeader ? insets.top + 44 : 0}>
+      <ScrollView
+        style={{ backgroundColor: theme.background }}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.six }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag">
+        {header}
 
       <Section title="HOW YOU APPEAR">
         <View style={styles.photoRow}>
@@ -452,7 +474,10 @@ export function ProfileForm({
           </ThemedText>
         )}
       </PressableScale>
-    </ScrollView>
+
+      {footer}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -479,6 +504,7 @@ function Labelled({ label, children }: { label: string; children: React.ReactNod
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1 },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.six },
   section: { gap: Spacing.two },

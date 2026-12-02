@@ -16,6 +16,8 @@ export function AppHeader() {
         style={[styles.logo, { color: theme.accent }]}
         accessibilityRole="header"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
         allowFontScaling={false}>
         {APP_NAME}
       </ThemedText>

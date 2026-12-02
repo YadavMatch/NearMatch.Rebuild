@@ -400,7 +400,10 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const confirmAge = useCallback(async (dateOfBirth: Date) => {
-    dispatch({ type: 'ageConfirmed', dateOfBirth: dateOfBirth.toISOString().slice(0, 10) });
+    const year = String(dateOfBirth.getFullYear()).padStart(4, '0');
+    const month = String(dateOfBirth.getMonth() + 1).padStart(2, '0');
+    const day = String(dateOfBirth.getDate()).padStart(2, '0');
+    dispatch({ type: 'ageConfirmed', dateOfBirth: `${year}-${month}-${day}` });
   }, []);
 
   const blockUnderage = useCallback(async () => {

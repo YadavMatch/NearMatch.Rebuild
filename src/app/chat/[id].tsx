@@ -8,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MessageBubble } from '@/components/message-bubble';
 import { PressableScale } from '@/components/pressable-scale';
@@ -29,11 +30,13 @@ export default function ChatScreen() {
   const navigation = useNavigation();
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { isBlocked } = useDecisions();
 
   const [conversation, setConversation] = useState<Conversation | undefined | null>(undefined);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   const listRef = useRef<FlatList>(null);
 
   const profile = conversation ? getProfileSync(conversation.profileId) : undefined;
@@ -115,6 +118,7 @@ export default function ChatScreen() {
     }
 
     setSending(true);
+    setSendError(null);
     setDraft('');
     try {
       await sendMessage(conversation.id, text);
@@ -122,9 +126,14 @@ export default function ChatScreen() {
       // same way it will against a real server.
       const updated = await fetchConversation(conversation.id);
       setConversation(updated ?? conversation);
-    } catch {
+    } catch (e: unknown) {
       // Put the text back so it is not silently lost.
       setDraft(text);
+      if (e instanceof Error && e.message.includes('message_rate_limit_reached')) {
+        setSendError('You are sending messages too quickly. Wait a moment and try again.');
+      } else {
+        setSendError('Message could not be sent. Check your connection and try again.');
+      }
     } finally {
       setSending(false);
     }
@@ -158,12 +167,15 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}>
       <FlatList
         ref={listRef}
         data={conversation.messages}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
         ListHeaderComponent={
           <PressableScale
@@ -186,10 +198,31 @@ export default function ChatScreen() {
         renderItem={({ item }) => <MessageBubble message={item} senderName={profile.name} />}
       />
 
-      <View style={[styles.composer, { borderTopColor: theme.border }]}>
+      {sendError ? (
+        <ThemedText
+          type="small"
+          accessibilityLiveRegion="polite"
+          style={[styles.sendError, { color: theme.danger }]}>
+          {sendError}
+        </ThemedText>
+      ) : null}
+
+      <View
+        style={[
+          styles.composer,
+          {
+            borderTopColor: theme.border,
+            paddingBottom: Math.max(insets.bottom, Spacing.three),
+          },
+        ]}>
         <TextInput
           value={draft}
-          onChangeText={setDraft}
+          onChangeText={(text) => {
+            setDraft(text);
+            if (sendError) {
+              setSendError(null);
+            }
+          }}
           placeholder={`Message ${profile.name}`}
           placeholderTextColor={theme.textSecondary}
           style={[
@@ -245,6 +278,10 @@ const styles = StyleSheet.create({
   empty: {
     alignItems: 'center',
     padding: Spacing.four,
+  },
+  sendError: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
   },
   composer: {
     flexDirection: 'row',

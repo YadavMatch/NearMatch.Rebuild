@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,17 +17,26 @@ export default function WelcomeScreen() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const { state, completeWelcome } = useDecisions();
+  const [skipping, setSkipping] = useState(false);
 
   // Reduced motion keeps the fade — it explains that content arrived — and
   // drops the upward travel.
   const entrance = (delay: number) =>
     reducedMotion ? FadeIn.delay(delay).duration(240) : FadeInDown.delay(delay).duration(420);
 
+  // Navigate only after `seenWelcome` commits, so TabLayout never reads stale
+  // `seenWelcome: false` and redirects right back to /welcome.
+  useEffect(() => {
+    if (skipping && state.seenWelcome) {
+      router.replace('/(tabs)');
+    }
+  }, [skipping, state.seenWelcome, router]);
+
   // "Skip for now" browses on sample data without an account. The two
   // account buttons go to the real thing.
   function skip() {
+    setSkipping(true);
     completeWelcome().catch(() => {});
-    router.replace('/(tabs)');
   }
 
   // Deep-linking straight to /welcome must not skip the age gate.

@@ -13,7 +13,7 @@
 
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfileForm } from '@/components/profile-form';
@@ -43,26 +43,27 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: theme.background }]}
-      contentContainerStyle={styles.content}>
-      {saved ? (
-        <ThemedText
-          type="smallBold"
-          accessibilityLiveRegion="polite"
-          style={[styles.saved, { backgroundColor: theme.verifiedPale, color: theme.verified }]}>
-          Saved
-        </ThemedText>
-      ) : null}
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ProfileForm
+        hasNavigationHeader
         submitLabel="Save changes"
+        header={
+          saved ? (
+            <ThemedText
+              type="smallBold"
+              accessibilityLiveRegion="polite"
+              style={[styles.saved, { backgroundColor: theme.verifiedPale, color: theme.verified }]}>
+              Saved
+            </ThemedText>
+          ) : null
+        }
         onSaved={() => {
           setSaved(true);
           router.back();
         }}
+        footer={<VerificationSection />}
       />
-      <VerificationSection />
-    </ScrollView>
+    </View>
   );
 }
 
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   saved: { textAlign: 'center', paddingVertical: Spacing.two },
-  section: { gap: Spacing.two, paddingHorizontal: Spacing.four },
+  section: { gap: Spacing.two, marginTop: Spacing.two },
   sectionTitle: {
     fontFamily: Fonts.rounded,
     fontSize: 13,

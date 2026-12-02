@@ -7,9 +7,10 @@
  */
 
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,12 +18,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { recordAgeConfirmation } from '@/services';
+import { fetchCurrentUser, needsProfileSetup, recordAgeConfirmation } from '@/services';
 import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
@@ -31,6 +33,7 @@ type Mode = 'signup' | 'signin';
 export default function SignInScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: string }>();
   const { signIn, signUp, enabled } = useAuth();
   const { completeWelcome, state } = useDecisions();
@@ -41,10 +44,24 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmationSentTo, setConfirmationSentTo] = useState<string | null>(null);
+  const [pendingDest, setPendingDest] = useState<'/profile-setup' | '/(tabs)' | null>(null);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const isSignUp = mode === 'signup';
 
+  // Wait until `seenWelcome` commits before navigating to `/(tabs)` so
+  // TabLayout never sees stale `seenWelcome: false` and bounces back to /welcome.
+  useEffect(() => {
+    if (!pendingDest) {
+      return;
+    }
+    if (pendingDest === '/profile-setup' || state.seenWelcome) {
+      router.replace(pendingDest);
+    }
+  }, [pendingDest, state.seenWelcome, router]);
+
   async function submit() {
+    Keyboard.dismiss();
     const trimmed = email.trim();
     if (!trimmed || !password) {
       setError('Enter your email and a password.');
@@ -58,26 +75,38 @@ export default function SignInScreen() {
     setBusy(true);
     setError(null);
     const result = isSignUp ? await signUp(trimmed, password) : await signIn(trimmed, password);
-    setBusy(false);
 
     if (!result.ok) {
+      setBusy(false);
       setError(result.message);
       return;
     }
     if (result.needsEmailConfirmation) {
+      setBusy(false);
       setConfirmationSentTo(trimmed);
       return;
     }
 
-    // The age gate ran before this account existed, so the declaration it
-    // collected is only on the device until now.
+    // Record the age declaration before profile setup runs — migration 0010
+    // clamps `is_discoverable` to false unless `profiles_private.date_of_birth`
+    // is already saved.
     if (state.dateOfBirth && state.ageConfirmedAt) {
-      recordAgeConfirmation(state.dateOfBirth, state.ageConfirmedAt).catch(() => {});
+      await recordAgeConfirmation(state.dateOfBirth, state.ageConfirmedAt).catch(() => {});
     }
-    completeWelcome().catch(() => {});
-    // A new account carries the placeholder name the signup trigger gave it,
-    // so it goes to setup. Signing in means the profile already exists.
-    router.replace(isSignUp ? '/profile-setup' : '/(tabs)');
+
+    // Even after confirming an email and returning in sign-in mode, a new
+    // account still has the placeholder name and must complete setup first.
+    let goToSetup = isSignUp;
+    if (!goToSetup) {
+      const me = await fetchCurrentUser().catch(() => null);
+      if (me && needsProfileSetup(me.name)) {
+        goToSetup = true;
+      }
+    }
+
+    setBusy(false);
+    await completeWelcome().catch(() => {});
+    setPendingDest(goToSetup ? '/profile-setup' : '/(tabs)');
   }
 
   function switchMode() {
@@ -89,7 +118,9 @@ export default function SignInScreen() {
   // clicked. Showing the deck now would be a lie, so the screen stops here.
   if (confirmationSentTo) {
     return (
-      <View style={[styles.container, styles.centered, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        edges={['bottom']}
+        style={[styles.container, styles.centered, { backgroundColor: theme.background }]}>
         <ThemedText type="title" style={styles.heading}>
           Check your email
         </ThemedText>
@@ -109,16 +140,17 @@ export default function SignInScreen() {
             Back to sign in
           </ThemedText>
         </PressableScale>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: theme.background }]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}>
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + Spacing.six }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
         <ThemedText type="title" style={styles.heading} accessibilityRole="header">
@@ -148,6 +180,9 @@ export default function SignInScreen() {
             autoCapitalize="none"
             autoComplete="email"
             textContentType="emailAddress"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => passwordRef.current?.focus()}
             accessibilityLabel="Email"
             style={[
               styles.input,
@@ -161,6 +196,7 @@ export default function SignInScreen() {
             Password
           </ThemedText>
           <TextInput
+            ref={passwordRef}
             value={password}
             onChangeText={setPassword}
             editable={enabled && !busy}
