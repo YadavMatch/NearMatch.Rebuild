@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +11,7 @@ import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { captureLocation } from '@/lib/location';
 import { registerForPush } from '@/lib/push';
+import { deleteMyProfile } from '@/services';
 import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
@@ -18,6 +20,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { state, reset, showWelcomeAgain, setPremium } = useDecisions();
   const { user, enabled: authEnabled, signOut } = useAuth();
+  const [deleting, setDeleting] = useState(false);
 
   function confirmWithdrawConsent() {
     Alert.alert(
@@ -40,22 +43,39 @@ export default function SettingsScreen() {
   }
 
   function confirmDeleteAccount() {
+    if (deleting) {
+      return;
+    }
     Alert.alert(
       'Delete your account?',
-      'This permanently removes your profile, matches and messages. It cannot be undone.',
+      'This removes your profile from discovery, matches, and messages. It cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            // All this can honestly do today is clear local state. The real
-            // deletion is a server-side erasure, which the README calls out
-            // as required before submission.
-            reset()
-              .then(() => showWelcomeAgain())
-              .then(() => router.replace('/welcome'))
-              .catch(() => {});
+            setDeleting(true);
+            (async () => {
+              try {
+                if (user) {
+                  await deleteMyProfile();
+                  await signOut();
+                }
+                await reset();
+                await showWelcomeAgain();
+                router.replace('/welcome');
+              } catch (e: unknown) {
+                Alert.alert(
+                  'Could not delete account',
+                  e instanceof Error
+                    ? e.message
+                    : 'Please check your connection and try again.',
+                );
+              } finally {
+                setDeleting(false);
+              }
+            })();
           },
         },
       ],
@@ -184,7 +204,7 @@ export default function SettingsScreen() {
           <SettingsSection title="DANGER ZONE">
             <SettingsRow
               emoji="🗑️"
-              label="Delete account"
+              label={deleting ? 'Deleting account…' : 'Delete account'}
               onPress={confirmDeleteAccount}
               destructive
             />

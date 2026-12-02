@@ -27,6 +27,7 @@ import {
   fetchPromptCatalogue as supabaseFetchPrompts,
   saveMyPrompts as supabaseSavePrompts,
   updateMyProfile as supabaseUpdateProfile,
+  deleteMyProfile as supabaseDeleteMyProfile,
   PLACEHOLDER_NAME,
   type ProfileEdit,
   hasStoredLocation as supabaseHasLocation,
@@ -138,6 +139,13 @@ export async function updateMyProfile(edit: ProfileEdit): Promise<void> {
     throw new Error('Sign in to save your profile.');
   }
   await supabaseUpdateProfile(edit);
+}
+
+/** Soft-deletes the signed-in account's profile on the backend. */
+export async function deleteMyProfile(): Promise<void> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    await supabaseDeleteMyProfile();
+  }
 }
 
 /** The prompt questions on offer. Empty without an account, which hides the section. */

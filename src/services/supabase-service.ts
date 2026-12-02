@@ -250,6 +250,18 @@ export async function saveMyPrompts(
 }
 
 /**
+ * Soft-deletes the signed-in member's profile via migration 0009's
+ * `delete_my_profile()` RPC (sets `deleted_at = now()` and
+ * `is_discoverable = false`), removing them from every feed and match.
+ */
+export async function deleteMyProfile(): Promise<void> {
+  const { error } = await supabase().rpc('delete_my_profile');
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/**
  * Live messages for one conversation.
  *
  * Postgres publishes the insert, and row-level security still applies to the
