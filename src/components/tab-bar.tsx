@@ -11,7 +11,6 @@ import { useTheme } from '@/hooks/use-theme';
 const TABS: Record<string, { label: string; glyph: string; centre?: boolean }> = {
   index: { label: 'Discover', glyph: '🔥' },
   likes: { label: 'Likes', glyph: '❤️' },
-  premium: { label: 'Premium', glyph: '👑', centre: true },
   messages: { label: 'Messages', glyph: '💬' },
   settings: { label: 'Settings', glyph: '⚙️' },
 };

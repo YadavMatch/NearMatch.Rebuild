@@ -28,6 +28,7 @@ import {
   saveMyPrompts as supabaseSavePrompts,
   updateMyProfile as supabaseUpdateProfile,
   deleteMyProfile as supabaseDeleteMyProfile,
+  withdrawConsent as supabaseWithdrawConsent,
   PLACEHOLDER_NAME,
   type ProfileEdit,
   hasStoredLocation as supabaseHasLocation,
@@ -145,6 +146,13 @@ export async function updateMyProfile(edit: ProfileEdit): Promise<void> {
 export async function deleteMyProfile(): Promise<void> {
   if (isSupabaseConfigured && hasSupabaseSession()) {
     await supabaseDeleteMyProfile();
+  }
+}
+
+/** Hides the signed-in member's profile from discovery when consent is withdrawn. */
+export async function withdrawConsent(): Promise<void> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    await supabaseWithdrawConsent();
   }
 }
 

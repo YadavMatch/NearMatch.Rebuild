@@ -262,6 +262,21 @@ export async function deleteMyProfile(): Promise<void> {
 }
 
 /**
+ * Withdraws matching consent by hiding the member's profile from discovery
+ * (`is_discoverable = false`) on the backend.
+ */
+export async function withdrawConsent(): Promise<void> {
+  const me = requireUser();
+  const { error } = await supabase()
+    .from('profiles')
+    .update({ is_discoverable: false })
+    .eq('id', me);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/**
  * Live messages for one conversation.
  *
  * Postgres publishes the insert, and row-level security still applies to the

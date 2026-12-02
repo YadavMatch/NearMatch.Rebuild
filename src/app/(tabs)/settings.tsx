@@ -11,31 +11,52 @@ import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { captureLocation } from '@/lib/location';
 import { registerForPush } from '@/lib/push';
-import { deleteMyProfile } from '@/services';
+import { deleteMyProfile, withdrawConsent } from '@/services';
 import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
 export default function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { state, reset, showWelcomeAgain, setPremium } = useDecisions();
+  const { reset, showWelcomeAgain } = useDecisions();
   const { user, enabled: authEnabled, signOut } = useAuth();
   const [deleting, setDeleting] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   function confirmWithdrawConsent() {
+    if (withdrawing) {
+      return;
+    }
     Alert.alert(
       'Withdraw consent?',
-      `This stops ${APP_NAME} processing your data for matching. Your profile is hidden and you will not appear in anyone's Discover.`,
+      `This stops ${APP_NAME} processing your data for matching. Your profile will be hidden from Discover and you will be signed out.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Withdraw',
           style: 'destructive',
           onPress: () => {
-            Alert.alert(
-              'Not wired up yet',
-              'Withdrawing consent has to be recorded server-side to mean anything. Nothing was changed.',
-            );
+            setWithdrawing(true);
+            (async () => {
+              try {
+                if (user) {
+                  await withdrawConsent();
+                  await signOut();
+                }
+                await reset();
+                await showWelcomeAgain();
+                router.replace('/welcome');
+              } catch (e: unknown) {
+                Alert.alert(
+                  'Could not withdraw consent',
+                  e instanceof Error
+                    ? e.message
+                    : 'Please check your connection and try again.',
+                );
+              } finally {
+                setWithdrawing(false);
+              }
+            })();
           },
         },
       ],
@@ -162,12 +183,7 @@ export default function SettingsScreen() {
             </SettingsSection>
           ) : null}
 
-          <SettingsSection title="MEMBERSHIP">
-            <SettingsRow
-              emoji="👑"
-              label={`${APP_NAME} Premium`}
-              onPress={() => router.push('/(tabs)/premium')}
-            />
+          <SettingsSection title="PROFILE">
             <SettingsRow
               emoji="✏️"
               label="Edit profile"
@@ -194,7 +210,7 @@ export default function SettingsScreen() {
             />
             <SettingsRow
               emoji="↩️"
-              label="Withdraw consent"
+              label={withdrawing ? 'Withdrawing consent…' : 'Withdraw consent'}
               onPress={confirmWithdrawConsent}
               destructive
               last
@@ -233,28 +249,6 @@ export default function SettingsScreen() {
                     },
                   ],
                 );
-              }}
-            />
-            )}
-            {/*
-              Only on sample data. With an account, Premium comes from the
-              entitlements table, which the client cannot write — a toggle
-              that appears to grant it would promise unlimited likes the
-              database then refuses.
-            */}
-            {user ? null : (
-            <SettingsRow
-              emoji="🧪"
-              label={
-                state.premium
-                  ? 'Simulate Premium: on — tap to turn off'
-                  : 'Simulate Premium: off — tap to turn on'
-              }
-              onPress={() => {
-                // There is no billing, so this is the only way to exercise
-                // the unlimited-likes path. Labelled as a simulation rather
-                // than dressed up as a real subscription.
-                setPremium(!state.premium).catch(() => {});
               }}
             />
             )}

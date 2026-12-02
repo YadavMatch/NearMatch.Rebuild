@@ -35,7 +35,7 @@ export default function LikesScreen() {
             can tell us, so this shows who *you* liked instead of implying
             knowledge the app does not have.
           */}
-          People you have liked. Seeing who liked you first needs Premium.
+          People you have liked.
         </ThemedText>
 
         {liked.length === 0 ? (
