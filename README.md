@@ -253,6 +253,20 @@ npx expo export --platform ios                           # Clean Hermes bundle e
 
 ---
 
+## Dated Change, Branch & Remaining Work Log
+
+Every change made to NearMatch is recorded here by date and branch so local and GitHub remain a complete source of truth.
+
+| Date (IST) | Branch | Changes Made | Still Pending / Blocked |
+| --- | --- | --- | --- |
+| **2026-12-09** | `feat/age-consent-and-docs` → `main` | Upgraded `/age-gate` into first-screen **18+ Acknowledgement & Consent** mask (DOB + mandatory consent checkbox + Terms/Privacy links); wired **Withdraw consent** and **Delete account** to clear local consent (`reset({ clearConsent: true })`) and return to `/age-gate`; added server-entitlement-only `👑 NearMatch Premium active` membership row in Settings; replaced boilerplate `README.md` with full architecture/flow diagrams and changelog; embedded permanent repo/README sync rule in `AGENTS.md`; updated `docs/handoff.md`. | 1. Submit Build `#10` physical iPhone screen recording + 7-point reply to clear Apple Guideline 2.1 (`06424d7c`).<br>2. Create subscription products & prices inside App Store Connect group `22678445` (`NearMatch Premium`) and wire RevenueCat on `feature/storekit-subscriptions`.<br>3. v1.1 items: rename `NearMatch.Rebuild` → `NearMatch`, set `supportsTablet: false`, add Forgot Password flow, drop stray `public."SQL Editor"` table, re-enable Confirm email post-review, and add moderation UI + ID verification (Didit/Persona). |
+| **2026-12-09** | `feature/storekit-subscriptions` | Committed `react-native-purchases` (`12.1.0`) in `package.json` and `bun.lock` (`b9e7838`), pushed to GitHub isolated from `main`. | Awaiting App Store Connect subscription product IDs/prices inside group `22678445` and RevenueCat webhook setup. |
+| **2026-12-08** | `main` | Upgraded Expo SDK 58 packages & hardened auth/cache/swipe/chat/safety guardrails (`cd7e979`); fixed EAS Team ID & ASC App ID (`058d9fb`, `b27b54d`); shipped iOS Build `#10` (`e1c7fa1c`) & submitted to App Store Review (`06424d7c`); cleaned 140 test accounts in Supabase and verified migrations `0001`–`0016` live (`34a1237`). Apple responded at 9:24 PM IST with `Guideline 2.1 - Information Needed`. | Clear Guideline 2.1 Information Needed reply. |
+| **2026-12-02** | `main` | Wired Withdraw Consent, hid unfinished v1.0 Premium/ID Verification surfaces (`2a3c653`), wired `delete_my_profile` (`0078915`), built iOS Build `#7` (`4ff09107`). | Superseded by Build `#10`. |
+| **2026-11-28** | `main` | Fixed TypeScript/ESLint setup (`ef6c561`), committed full app screens, Supabase migrations `0001`–`0016`, Edge Functions, and docs (`86e269e`); built iOS Build `#4` (`af895bc1`). | Superseded by Build `#10`. |
+
+---
+
 ## Documentation Index
 
 - [`AGENTS.md`](AGENTS.md) — Expo SDK rules & mandatory Pre-Build / Pre-Submit Verification Protocol

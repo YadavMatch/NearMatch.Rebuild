@@ -48,6 +48,18 @@ Before running any new `eas build` or `eas submit`:
    - `npx expo export --platform ios` (clean Hermes bundle)
 3. **Confirm non-interactive signing & env config**: Ensure `eas.json` has `autoIncrement: true`, `appleTeamId`, `ascAppId`, and `EXPO_APPLE_TEAM_ID` configured, and public `EXPO_PUBLIC_*` env vars are not scoped exclusively to `production` if GitHub workflows read them.
 
+## Repository & Documentation Sync Rule (Permanent — Mandatory)
+
+Whenever ANY change is made to this repository (adding, modifying, removing, or refactoring code, config, schemas, or release state):
+
+1. **Always commit locally and push to GitHub (`origin`)** on the active branch by default so local and GitHub stay mirrored with zero data loss.
+2. **Always update `README.md` (and `docs/handoff.md` when state changes) in the same commit** with:
+   - The **exact date** and **branch name**
+   - What changed (added, updated, or removed)
+   - Updated architecture / flow / logic diagrams when navigation or backend logic changes
+   - What is **done** vs. what is **still pending or blocked**
+3. **Never declare a release-critical flow "clean" without running real verification** (typecheck, lint, bundle export, and end-to-end smoke checks) and quoting observed pass/fail outputs honestly.
+
 ## Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
