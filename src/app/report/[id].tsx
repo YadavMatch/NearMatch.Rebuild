@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
@@ -25,26 +25,29 @@ export default function ReportScreen() {
   const profile = getProfileSync(id);
   const name = profile?.name ?? 'this person';
 
-  function submit(reason: ReportReason) {
+  async function submit(reason: ReportReason) {
     if (submitting) {
       return;
     }
     setSubmitting(true);
-    report(id, reason, fromConversation ? 'conversation' : 'profile', conversationId)
-      .catch(() => {})
-      .finally(() => {
-        // Reporting blocks, so the conversation underneath this sheet is now
-        // unreachable. Dismissing back onto it would show a dead screen, so
-        // the list is where this has to land.
-        if (fromConversation) {
-          router.replace('/(tabs)/messages');
-          return;
-        }
-        // Dismissing either way: a failed report must not look like it
-        // vanished, but nor should the person be trapped in the sheet. A real
-        // implementation retries in the background.
-        router.back();
-      });
+    try {
+      await report(id, reason, fromConversation ? 'conversation' : 'profile', conversationId);
+      // Reporting blocks, so the conversation underneath this sheet is now
+      // unreachable. Dismissing back onto it would show a dead screen, so
+      // the list is where this has to land.
+      if (fromConversation) {
+        router.replace('/(tabs)/messages');
+        return;
+      }
+      router.back();
+    } catch (e: unknown) {
+      Alert.alert(
+        'Could not submit report',
+        e instanceof Error ? e.message : 'Please check your connection and try again.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (

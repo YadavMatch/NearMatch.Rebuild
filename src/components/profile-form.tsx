@@ -10,7 +10,7 @@
  * should be the one shown on the card.
  */
 
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfilePhoto } from '@/components/profile-photo';
+import { EmptyState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -74,6 +75,9 @@ export function ProfileForm({
   const { state } = useDecisions();
 
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [serverAge, setServerAge] = useState<number | null>(null);
   const [name, setName] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [location, setLocation] = useState('');
@@ -88,33 +92,44 @@ export function ProfileForm({
   const [error, setError] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const mountedRef = useRef(true);
 
-  const age = useMemo(() => ageFromStoredDate(state.dateOfBirth), [state.dateOfBirth]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const age = useMemo(
+    () => ageFromStoredDate(state.dateOfBirth) ?? serverAge,
+    [state.dateOfBirth, serverAge],
+  );
 
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([fetchCurrentUser().catch(() => null), fetchPromptCatalogue().catch(() => [])])
+    Promise.all([fetchCurrentUser(), fetchPromptCatalogue().catch(() => [])])
       .then(([me, prompts]) => {
         if (cancelled) {
           return;
         }
-        if (me) {
-          // The placeholder is not a name anyone chose, so it starts empty
-          // rather than making them delete it first.
-          setName(me.name === PLACEHOLDER_NAME ? '' : me.name);
-          setJobTitle(me.jobTitle);
-          setLocation(me.location);
-          setBio(me.bio);
-          setInterests(me.interests.slice(0, MAX_INTERESTS));
-          if (me.emoji) {
-            setEmoji(me.emoji);
-          }
-          setPhotoUrl(me.photoUrl ?? null);
+        setLoadFailed(false);
+        setServerAge(me.age);
+        // The placeholder is not a name anyone chose, so it starts empty
+        // rather than making them delete it first.
+        setName(me.name === PLACEHOLDER_NAME ? '' : me.name);
+        setJobTitle(me.jobTitle);
+        setLocation(me.location);
+        setBio(me.bio);
+        setInterests(me.interests.slice(0, MAX_INTERESTS));
+        if (me.emoji) {
+          setEmoji(me.emoji);
         }
+        setPhotoUrl(me.photoUrl ?? null);
         setCatalogue(prompts);
         if (prompts.length > 0) {
-          const existing = me?.prompts ?? [];
+          const existing = me.prompts ?? [];
           setSlots(
             Array.from({ length: PROMPT_SLOTS }, (_, i) => {
               const answered = existing[i];
@@ -130,12 +145,19 @@ export function ProfileForm({
         }
         setLoaded(true);
       })
-      .catch(() => setLoaded(true));
+      .catch(() => {
+        if (!cancelled) {
+          // Never render blank inputs when the existing profile failed to load,
+          // otherwise saving would overwrite real data with empty strings.
+          setLoadFailed(true);
+          setLoaded(true);
+        }
+      });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   /** Uploads immediately rather than on save: a photo is its own action, and
    *  holding megabytes in memory until the form is submitted helps nobody. */
@@ -143,6 +165,9 @@ export function ProfileForm({
     setPhotoBusy(true);
     setError(null);
     const choice = await choosePhoto();
+    if (!mountedRef.current) {
+      return;
+    }
     if (!choice.ok) {
       setPhotoBusy(false);
       if (choice.reason !== 'cancelled') {
@@ -151,11 +176,18 @@ export function ProfileForm({
       return;
     }
     try {
-      setPhotoUrl(await uploadProfilePhoto(choice.base64, choice.mimeType));
+      const nextUrl = await uploadProfilePhoto(choice.base64, choice.mimeType);
+      if (mountedRef.current) {
+        setPhotoUrl(nextUrl);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The photo could not be uploaded.');
+      if (mountedRef.current) {
+        setError(e instanceof Error ? e.message : 'The photo could not be uploaded.');
+      }
     } finally {
-      setPhotoBusy(false);
+      if (mountedRef.current) {
+        setPhotoBusy(false);
+      }
     }
   }
 
@@ -163,11 +195,17 @@ export function ProfileForm({
     setPhotoBusy(true);
     try {
       await removeProfilePhoto();
-      setPhotoUrl(null);
+      if (mountedRef.current) {
+        setPhotoUrl(null);
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The photo could not be removed.');
+      if (mountedRef.current) {
+        setError(e instanceof Error ? e.message : 'The photo could not be removed.');
+      }
     } finally {
-      setPhotoBusy(false);
+      if (mountedRef.current) {
+        setPhotoBusy(false);
+      }
     }
   }
 
@@ -215,12 +253,22 @@ export function ProfileForm({
     setBusy(true);
     setError(null);
     try {
-      await updateMyProfile({ name: trimmed, age, jobTitle, location, bio, interests, emoji });
-      await saveMyPrompts(
-        slots
-          .filter((s) => s.promptId !== null)
-          .map((s) => ({ promptId: s.promptId as number, answer: s.answer })),
-      );
+      await updateMyProfile({
+        name: trimmed,
+        age,
+        jobTitle: jobTitle.trim(),
+        location: location.trim(),
+        bio: bio.trim(),
+        interests,
+        emoji,
+      });
+      if (catalogue.length > 0) {
+        await saveMyPrompts(
+          slots
+            .filter((s) => s.promptId !== null)
+            .map((s) => ({ promptId: s.promptId as number, answer: s.answer })),
+        );
+      }
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your profile.');
@@ -234,6 +282,24 @@ export function ProfileForm({
       <View style={styles.loading}>
         <ActivityIndicator color={theme.accent} />
       </View>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <EmptyState
+        emoji="⚠️"
+        title="Could not load your profile"
+        body="Check your connection and try again before editing."
+        action={{
+          label: 'Try again',
+          onPress: () => {
+            setLoaded(false);
+            setLoadFailed(false);
+            setReloadKey((k) => k + 1);
+          },
+        }}
+      />
     );
   }
 

@@ -41,7 +41,7 @@ export async function choosePhoto(): Promise<PhotoChoice> {
       return { ok: false, reason: 'cancelled', message: '' };
     }
 
-    const asset = result.assets[0];
+    const asset = result.assets?.[0];
     if (!asset?.base64) {
       return { ok: false, reason: 'failed', message: 'That image could not be read.' };
     }

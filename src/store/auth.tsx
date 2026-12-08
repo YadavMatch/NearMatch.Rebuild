@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { unregisterPush } from '@/lib/push';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { setCurrentUserId } from '@/services/supabase-service';
 
@@ -104,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) {
       return;
     }
+    await unregisterPush().catch(() => {});
     await supabase().auth.signOut().catch(() => {});
   }, []);
 

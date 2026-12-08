@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,13 +10,41 @@ import { EmptyState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { getProfileSync } from '@/services';
+import { fetchProfile, getProfileSync } from '@/services';
 import { useDecisions } from '@/store/decisions';
 
 export default function LikesScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { state } = useDecisions();
+  const [, setHydratedVersion] = useState(0);
+
+  // When a signed-in user reopens the app, `profileCache` starts empty until
+  // each liked profile is hydrated from the backend.
+  useFocusEffect(
+    useCallback(() => {
+      if (!state.hydrated) {
+        return;
+      }
+      const missing = state.liked.filter(
+        (id) => !state.blocked.includes(id) && !getProfileSync(id),
+      );
+      if (missing.length === 0) {
+        return;
+      }
+      let cancelled = false;
+      Promise.all(missing.map((id) => fetchProfile(id).catch(() => undefined)))
+        .then(() => {
+          if (!cancelled) {
+            setHydratedVersion((v) => v + 1);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }, [state.hydrated, state.liked, state.blocked]),
+  );
 
   const liked = state.liked
     .map((id) => getProfileSync(id))

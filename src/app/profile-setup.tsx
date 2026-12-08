@@ -6,7 +6,7 @@
  * of real people that says nothing true about them, so this comes first.
  */
 
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,10 +14,19 @@ import { ProfileForm } from '@/components/profile-form';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useDecisions } from '@/store/decisions';
 
 export default function ProfileSetupScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const { state } = useDecisions();
+
+  if (state.hydrated && state.underageBlockedAt) {
+    return <Redirect href="/underage" />;
+  }
+  if (state.hydrated && !state.ageConfirmedAt) {
+    return <Redirect href="/age-gate" />;
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>

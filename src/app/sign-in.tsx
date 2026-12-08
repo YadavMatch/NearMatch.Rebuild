@@ -6,7 +6,7 @@
  * screen's two buttons land on the right one.
  */
 
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -112,6 +112,14 @@ export default function SignInScreen() {
   function switchMode() {
     setMode(isSignUp ? 'signin' : 'signup');
     setError(null);
+  }
+
+  // Deep-linking directly to /sign-in must not bypass the 18+ age gate.
+  if (state.hydrated && state.underageBlockedAt) {
+    return <Redirect href="/underage" />;
+  }
+  if (state.hydrated && !state.ageConfirmedAt) {
+    return <Redirect href="/age-gate" />;
   }
 
   // Sign-up succeeded but the account is not usable until the link is
@@ -254,6 +262,28 @@ export default function SignInScreen() {
             {isSignUp ? 'I already have an account' : 'Create an account instead'}
           </ThemedText>
         </PressableScale>
+
+        <View style={styles.legalRow}>
+          <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: 'center' }}>
+            By continuing, you agree to our{' '}
+            <ThemedText
+              type="smallBold"
+              style={{ color: theme.accent, textDecorationLine: 'underline' }}
+              accessibilityRole="link"
+              onPress={() => router.push('/legal/terms')}>
+              Terms &amp; Conditions
+            </ThemedText>{' '}
+            and{' '}
+            <ThemedText
+              type="smallBold"
+              style={{ color: theme.accent, textDecorationLine: 'underline' }}
+              accessibilityRole="link"
+              onPress={() => router.push('/legal/privacy')}>
+              Privacy Policy
+            </ThemedText>
+            .
+          </ThemedText>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -284,4 +314,5 @@ const styles = StyleSheet.create({
   },
   buttonLabel: { fontFamily: Fonts.rounded, fontSize: 16 },
   switch: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  legalRow: { paddingTop: Spacing.two, paddingHorizontal: Spacing.two },
 });

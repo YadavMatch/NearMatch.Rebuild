@@ -55,11 +55,11 @@ export default function PaywallScreen() {
   );
 }
 
-/** Time until the local day rolls over, which is when the quota resets. */
+/** Time until UTC midnight, which is when the server daily like quota resets. */
 function timeUntilMidnight(): string {
   const now = new Date();
   const midnight = new Date(now);
-  midnight.setHours(24, 0, 0, 0);
+  midnight.setUTCHours(24, 0, 0, 0);
 
   const minutes = Math.max(0, Math.round((midnight.getTime() - now.getTime()) / 60_000));
   const hours = Math.floor(minutes / 60);

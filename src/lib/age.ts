@@ -23,8 +23,15 @@ export function ageFromStoredDate(dateOfBirth: string | null): number | null {
   if (!dateOfBirth) {
     return null;
   }
-  const parsed = new Date(`${dateOfBirth}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateOfBirth);
+  if (!match) {
+    return null;
+  }
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const parsed = new Date(y, m - 1, d);
+  if (parsed.getFullYear() !== y || parsed.getMonth() !== m - 1 || parsed.getDate() !== d) {
     return null;
   }
   return ageOn(parsed, new Date());

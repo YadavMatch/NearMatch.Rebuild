@@ -16,12 +16,14 @@ import {
   getProfileSync,
   subscribeToMyMessages,
 } from '@/services';
+import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 import type { Conversation } from '@/types';
 
 export default function MessagesScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const { ready: authReady, user } = useAuth();
   const { state } = useDecisions();
   const [conversations, setConversations] = useState<Conversation[] | undefined>(undefined);
 
@@ -29,7 +31,7 @@ export default function MessagesScreen() {
   // should be reflected when coming back here.
   useFocusEffect(
     useCallback(() => {
-      if (!state.hydrated) {
+      if (!state.hydrated || !authReady) {
         return;
       }
       let cancelled = false;
@@ -65,7 +67,9 @@ export default function MessagesScreen() {
         // another and none of them ever close.
         unsubscribe();
       };
-    }, [state.hydrated, state.blocked]),
+      // `user?.id` is needed to refetch when signing in/out while the tab is mounted.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [state.hydrated, authReady, user?.id, state.blocked]),
   );
 
   return (

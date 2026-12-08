@@ -59,17 +59,38 @@ export async function captureLocation(): Promise<LocationOutcome> {
         };
   }
 
+  let position: Location.LocationObject;
   try {
-    const position = await Location.getCurrentPositionAsync({
+    const enabled = await Location.hasServicesEnabledAsync();
+    if (!enabled) {
+      return {
+        ok: false,
+        reason: 'unavailable',
+        message: 'Location services are turned off on this device.',
+      };
+    }
+    position = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.Balanced,
     });
-    await saveLocation(position.coords.latitude, position.coords.longitude);
-    return { ok: true };
   } catch {
     return {
       ok: false,
       reason: 'failed',
       message: 'Could not get a location fix. Try again in a moment.',
+    };
+  }
+
+  try {
+    await saveLocation(position.coords.latitude, position.coords.longitude);
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      reason: 'failed',
+      message:
+        e instanceof Error
+          ? e.message
+          : 'Could not save your location. Check your connection and try again.',
     };
   }
 }

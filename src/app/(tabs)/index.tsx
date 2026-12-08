@@ -19,19 +19,24 @@ import {
   radiusLabel,
 } from '@/lib/discovery';
 import {
-  createConversation,
   fetchDeck,
   fetchDiscoveryStatus,
   saveDiscoveryRadius,
 } from '@/services';
+import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 import { type Decision, type Profile } from '@/types';
 
 export default function DiscoverScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { user } = useAuth();
+  const currentOwnerId = user?.id ?? null;
   const { excludedIds, state, like, pass, canLike, likesRemaining } = useDecisions();
-  const [deck, setDeck] = useState<Profile[] | undefined>(undefined);
+  const [deckState, setDeckState] = useState<
+    { ownerId: string | null; profiles: Profile[] } | undefined
+  >(undefined);
+  const deck = deckState && deckState.ownerId === currentOwnerId ? deckState.profiles : undefined;
   // The range the member chose, and whether they have anywhere to look from.
   // `null` is "never chosen", which is not the same as a default — rows that
   // predate 0011 are left unset so nobody is handed a range they did not pick.
@@ -61,7 +66,7 @@ export default function DiscoverScreen() {
           setRadiusM(status.radiusM);
           setHasLocation(status.hasLocation);
           if (prev && (prev.radiusM !== status.radiusM || prev.hasLocation !== status.hasLocation)) {
-            setDeck(undefined);
+            setDeckState(undefined);
             setReloadKey((n) => n + 1);
           }
         })
@@ -81,7 +86,7 @@ export default function DiscoverScreen() {
     saveDiscoveryRadius(next)
       .then(() => {
         setRadiusM(next);
-        setDeck(undefined);
+        setDeckState(undefined);
         setReloadKey((n) => n + 1);
       })
       .catch(() => {})
@@ -95,6 +100,7 @@ export default function DiscoverScreen() {
       return;
     }
     let cancelled = false;
+    const ownerId = currentOwnerId;
 
     fetchDiscoveryStatus()
       .then((status) => {
@@ -109,23 +115,23 @@ export default function DiscoverScreen() {
     fetchDeck(excludedIds)
       .then((profiles) => {
         if (!cancelled) {
-          setDeck(profiles);
+          setDeckState({ ownerId, profiles });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setDeck([]);
+          setDeckState({ ownerId, profiles: [] });
         }
       });
 
     return () => {
       cancelled = true;
     };
-    // Keyed on hydration and an explicit reload: re-running on every change
-    // to `excludedIds` would refetch and reshuffle the deck after each swipe.
-    // Cards are removed locally in `handleDecision` instead.
+    // Keyed on hydration, auth user change, and an explicit reload: re-running
+    // on every change to `excludedIds` would refetch and reshuffle the deck
+    // after each swipe. Cards are removed locally in `handleDecision` instead.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.hydrated, reloadKey]);
+  }, [state.hydrated, currentOwnerId, reloadKey]);
 
   const handleDecision = useCallback(
     (profile: Profile, decision: Decision) => {
@@ -138,7 +144,11 @@ export default function DiscoverScreen() {
 
       // Drop the card first so the deck advances with the animation rather
       // than waiting on the network round trip.
-      setDeck((current) => current?.filter((p) => p.id !== profile.id));
+      setDeckState((current) =>
+        current && current.ownerId === currentOwnerId
+          ? { ...current, profiles: current.profiles.filter((p) => p.id !== profile.id) }
+          : current,
+      );
 
       if (decision === 'pass') {
         pass(profile.id).catch(() => {});
@@ -161,27 +171,17 @@ export default function DiscoverScreen() {
           // The daily cap is enforced by a database trigger, so the server
           // can refuse a like the client thought was allowed. Swallowing it
           // made the card vanish and the like disappear with it.
-          setDeck((current) => (current ? [profile, ...current] : [profile]));
+          setDeckState((current) =>
+            current && current.ownerId === currentOwnerId
+              ? { ...current, profiles: [profile, ...current.profiles] }
+              : { ownerId: currentOwnerId, profiles: [profile] },
+          );
           if (e instanceof Error && e.message === 'daily_like_limit_reached') {
             router.push('/paywall');
           }
         });
     },
-    [like, pass, router, canLike],
-  );
-
-  const handleMessage = useCallback(
-    (profile: Profile) => {
-      // Opens a thread without deciding — the card stays in the deck.
-      createConversation(profile.id)
-        .then((conversation) => {
-          if (conversation) {
-            router.push(`/chat/${conversation.id}`);
-          }
-        })
-        .catch(() => {});
-    },
-    [router],
+    [like, pass, router, canLike, currentOwnerId],
   );
 
   const handleOpenProfile = useCallback(
@@ -206,7 +206,7 @@ export default function DiscoverScreen() {
 
         <LocationPrompt
           onCaptured={() => {
-            setDeck(undefined);
+            setDeckState(undefined);
             setReloadKey((n) => n + 1);
           }}
         />
@@ -222,7 +222,14 @@ export default function DiscoverScreen() {
             action={{ label: 'Open Discovery settings', onPress: () => router.push('/settings') }}
           />
         ) : deck.length === 0 ? (
-          nextRadiusUp(radiusM) ? (
+          !hasLocation ? (
+            <EmptyState
+              emoji="📍"
+              title="Location needed for nearby discovery"
+              body="Turn on location above or in Settings to see people within your chosen range."
+              action={{ label: 'Open Settings', onPress: () => router.push('/settings') }}
+            />
+          ) : nextRadiusUp(radiusM) ? (
             <EmptyState
               emoji="🧭"
               title="That is everyone within your range"
@@ -262,7 +269,8 @@ export default function DiscoverScreen() {
               profiles={deck}
               onDecision={handleDecision}
               onOpenProfile={handleOpenProfile}
-              onMessage={handleMessage}
+              canLike={canLike}
+              onLikeBlocked={() => router.push('/paywall')}
             />
           </>
         )}

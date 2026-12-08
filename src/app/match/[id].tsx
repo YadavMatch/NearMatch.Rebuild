@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
@@ -21,7 +21,12 @@ import { EmptyState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { BRAND_GRADIENT, Fonts, LOGO_FONT, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { getCurrentUserSync, getProfileSync } from '@/services';
+import {
+  fetchCurrentUser,
+  fetchProfile,
+  getCurrentUserSync,
+  getProfileSync,
+} from '@/services';
 
 export default function MatchScreen() {
   const { id, conversationId } = useLocalSearchParams<{ id: string; conversationId?: string }>();
@@ -29,8 +34,31 @@ export default function MatchScreen() {
   const theme = useTheme();
   const reducedMotion = useReducedMotion();
 
-  const profile = getProfileSync(id);
-  const me = getCurrentUserSync();
+  const [profile, setProfile] = useState(() => (id ? getProfileSync(id) : undefined));
+  const [me, setMe] = useState(() => getCurrentUserSync());
+
+  useEffect(() => {
+    let cancelled = false;
+    if (id && !profile) {
+      fetchProfile(id)
+        .then((loaded) => {
+          if (!cancelled && loaded) {
+            setProfile(loaded);
+          }
+        })
+        .catch(() => {});
+    }
+    fetchCurrentUser()
+      .then((loadedMe) => {
+        if (!cancelled) {
+          setMe(loadedMe);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id, profile]);
 
   // One haptic, at the moment the screen appears — not per animation step.
   useEffect(() => {

@@ -30,6 +30,12 @@ let currentUserIdValue: string | null = null;
 
 /** Called by AuthProvider whenever the session changes. */
 export function setCurrentUserId(id: string | null): void {
+  if (id !== currentUserIdValue) {
+    // Drop cached profiles and current-user data whenever the active account
+    // changes or signs out, so one session never sees another's data.
+    profileCache.clear();
+    currentUserCache = UNKNOWN_USER;
+  }
   currentUserIdValue = id;
 }
 
@@ -62,9 +68,12 @@ export async function recordAgeConfirmation(
   ageConfirmedAt: string,
 ): Promise<void> {
   const me = requireUser();
-  await supabase()
+  const { error } = await supabase()
     .from('profiles_private')
     .upsert({ id: me, date_of_birth: dateOfBirth, age_confirmed_at: ageConfirmedAt });
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 /**
@@ -86,11 +95,14 @@ export async function saveLocation(latitude: number, longitude: number): Promise
   const me = requireUser();
   const client = supabase();
 
-  const { data: existing } = await client
+  const { data: existing, error: selectError } = await client
     .from('profiles_private')
     .select('id')
     .eq('id', me)
     .maybeSingle();
+  if (selectError) {
+    throw new Error(selectError.message);
+  }
 
   const point = `POINT(${longitude} ${latitude})`;
   const { error } = existing
@@ -109,11 +121,14 @@ export async function saveLocation(latitude: number, longitude: number): Promise
 /** Whether a location is already stored, for deciding whether to prompt. */
 export async function hasStoredLocation(): Promise<boolean> {
   const me = requireUser();
-  const { data } = await supabase()
+  const { data, error } = await supabase()
     .from('profiles_private')
     .select('geo')
     .eq('id', me)
     .maybeSingle();
+  if (error) {
+    throw new Error(error.message);
+  }
   return Boolean(data?.geo);
 }
 
@@ -232,7 +247,13 @@ export async function saveMyPrompts(
   // Answers are replaced wholesale rather than merged, so clearing one
   // actually removes it instead of leaving the old text behind.
   const keep = answers.filter((a) => a.answer.trim().length > 0);
-  await client.from('profile_prompts').delete().eq('profile_id', me);
+  const { error: deleteError } = await client
+    .from('profile_prompts')
+    .delete()
+    .eq('profile_id', me);
+  if (deleteError) {
+    throw new Error(deleteError.message);
+  }
   if (keep.length === 0) {
     return;
   }
@@ -354,7 +375,14 @@ export async function savePushToken(token: string, platform: string): Promise<vo
 /** Forgets this device, so signing out stops the notifications. */
 export async function forgetPushToken(token: string): Promise<void> {
   const me = requireUser();
-  await supabase().from('push_tokens').delete().eq('user_id', me).eq('token', token);
+  const { error } = await supabase()
+    .from('push_tokens')
+    .delete()
+    .eq('user_id', me)
+    .eq('token', token);
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 /**
@@ -494,7 +522,8 @@ async function signPhotos(paths: string[]): Promise<Map<string, string>> {
  * is unreliable on native; Supabase storage wants bytes.
  */
 function base64ToBytes(base64: string): Uint8Array {
-  const binary = globalThis.atob(base64);
+  const cleaned = base64.replace(/\s/g, '');
+  const binary = globalThis.atob(cleaned);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i);
@@ -736,7 +765,7 @@ export const supabaseService: DataService = {
       .eq('id', me)
       .single();
     if (error || !data) {
-      return currentUserCache;
+      throw new Error(error?.message ?? 'Could not load your profile.');
     }
     const row = data as ProfileRow;
     const [prompts, photos] = await Promise.all([
@@ -831,7 +860,7 @@ export const supabaseService: DataService = {
       reported_id: profileId,
       context,
       reason,
-      match_id: conversationId ?? null,
+      match_id: conversationId || null,
     });
     if (error) {
       throw new Error(error.message);

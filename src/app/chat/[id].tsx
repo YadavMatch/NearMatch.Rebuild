@@ -22,6 +22,7 @@ import {
   sendMessage,
   subscribeToConversation,
 } from '@/services';
+import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 import type { Conversation } from '@/types';
 
@@ -31,6 +32,7 @@ export default function ChatScreen() {
   const router = useRouter();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { ready: authReady, user } = useAuth();
   const { isBlocked } = useDecisions();
 
   const [conversation, setConversation] = useState<Conversation | undefined | null>(undefined);
@@ -42,6 +44,9 @@ export default function ChatScreen() {
   const profile = conversation ? getProfileSync(conversation.profileId) : undefined;
 
   useEffect(() => {
+    if (!authReady) {
+      return;
+    }
     let cancelled = false;
 
     fetchConversation(id)
@@ -59,7 +64,7 @@ export default function ChatScreen() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, authReady, user?.id]);
 
   // Messages arriving while this screen is open.
   //
@@ -95,7 +100,7 @@ export default function ChatScreen() {
                   params: {
                     id: profile.id,
                     context: 'conversation',
-                    conversationId: conversation?.id ?? '',
+                    conversationId: conversation?.id,
                   },
                 })
               }
@@ -120,20 +125,36 @@ export default function ChatScreen() {
     setSending(true);
     setSendError(null);
     setDraft('');
+    let sentMessage;
     try {
-      await sendMessage(conversation.id, text);
-      // Re-read rather than appending locally, so this screen behaves the
-      // same way it will against a real server.
-      const updated = await fetchConversation(conversation.id);
-      setConversation(updated ?? conversation);
+      sentMessage = await sendMessage(conversation.id, text);
     } catch (e: unknown) {
-      // Put the text back so it is not silently lost.
+      // Put the text back only when sending itself failed so retries do not
+      // duplicate an already-persisted message.
       setDraft(text);
-      if (e instanceof Error && e.message.includes('message_rate_limit_reached')) {
+      if (
+        e instanceof Error &&
+        (e.message.includes('message_rate_limit_reached') || e.message.includes('too quickly'))
+      ) {
         setSendError('You are sending messages too quickly. Wait a moment and try again.');
       } else {
         setSendError('Message could not be sent. Check your connection and try again.');
       }
+      setSending(false);
+      return;
+    }
+
+    try {
+      // Re-read rather than relying solely on local state; fall back to
+      // appending the returned message if the refresh read fails.
+      const updated = await fetchConversation(conversation.id);
+      setConversation(updated ?? conversation);
+    } catch {
+      setConversation((current) =>
+        current && !current.messages.some((m) => m.id === sentMessage.id)
+          ? { ...current, messages: [...current.messages, sentMessage] }
+          : current,
+      );
     } finally {
       setSending(false);
     }
@@ -230,6 +251,7 @@ export default function ChatScreen() {
             { backgroundColor: theme.backgroundElement, color: theme.text },
           ]}
           multiline
+          maxLength={2000}
           accessibilityLabel={`Message ${profile.name}`}
           onSubmitEditing={handleSend}
         />

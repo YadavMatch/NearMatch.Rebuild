@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { InterestChip, VerifiedBadge } from '@/components/badges';
 import { PressableScale } from '@/components/pressable-scale';
@@ -71,7 +71,7 @@ export default function ProfileDetailScreen() {
           {profile.verified ? <VerifiedBadge /> : null}
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          {profile.jobTitle} · {profile.location} · {profile.proximity}
+          {[profile.jobTitle, profile.location, profile.proximity].filter(Boolean).join(' · ')}
         </ThemedText>
       </View>
 
@@ -110,8 +110,14 @@ export default function ProfileDetailScreen() {
 
         <PressableScale
           onPress={() => {
-            block(profile.id).catch(() => {});
-            router.back();
+            block(profile.id)
+              .then(() => router.back())
+              .catch((e: unknown) => {
+                Alert.alert(
+                  'Could not block',
+                  e instanceof Error ? e.message : 'Please check your connection and try again.',
+                );
+              });
           }}
           disabled={blocked}
           accessibilityRole="button"

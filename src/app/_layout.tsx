@@ -1,18 +1,85 @@
 import { Pacifico_400Regular } from '@expo-google-fonts/pacifico';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useNotificationRouting } from '@/hooks/use-notification-routing';
 import { configureNotificationHandler } from '@/lib/push';
 import { AuthProvider } from '@/store/auth';
 import { DecisionsProvider } from '@/store/decisions';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/**
+ * Root recovery screen so an unexpected render error offers a retry instead
+ * of a hard crash.
+ */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  const scheme = useColorScheme();
+  const theme = scheme === 'dark' ? Colors.dark : Colors.light;
+
+  return (
+    <View style={[errorStyles.container, { backgroundColor: theme.background }]}>
+      <Text style={[errorStyles.title, { color: theme.text }]}>Something went wrong</Text>
+      <Text style={[errorStyles.body, { color: theme.textSecondary }]}>
+        Please try again. If this continues, close and reopen the app.
+      </Text>
+      <Pressable
+        onPress={retry}
+        accessibilityRole="button"
+        accessibilityLabel="Try again"
+        style={[errorStyles.button, { backgroundColor: theme.accent }]}>
+        <Text style={[errorStyles.buttonLabel, { color: theme.onAccent }]}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const errorStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.four,
+    gap: Spacing.two,
+  },
+  title: {
+    fontFamily: Fonts.rounded,
+    fontSize: 22,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  body: {
+    fontFamily: Fonts.rounded,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    maxWidth: 300,
+  },
+  button: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.four,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.two,
+  },
+  buttonLabel: {
+    fontFamily: Fonts.rounded,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+});
+
+function NotificationRouter() {
+  useNotificationRouting();
+  return null;
+}
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -21,23 +88,22 @@ export default function RootLayout() {
 
   // The wordmark is set in Pacifico. Holding the splash until it loads
   // avoids the logo rendering in the fallback face and then jumping.
-  const [fontsLoaded] = useFonts({ Pacifico_400Regular });
+  const [fontsLoaded, fontError] = useFonts({ Pacifico_400Regular });
 
-  // How a notification behaves while the app is open, and where tapping one
-  // goes. Set in an effect rather than at module scope: the web build renders
-  // this file on the server, where none of it exists.
+  // How a notification behaves while the app is open. Set in an effect rather
+  // than at module scope: the web build renders this file on the server,
+  // where none of it exists.
   useEffect(() => {
     configureNotificationHandler();
   }, []);
-  useNotificationRouting();
 
   useEffect(() => {
-    if (fontsLoaded) {
+    if (fontsLoaded || fontError) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [fontsLoaded]);
+  }, [fontsLoaded, fontError]);
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded && !fontError) {
     return null;
   }
 
@@ -47,6 +113,7 @@ export default function RootLayout() {
       <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
         <AuthProvider>
         <DecisionsProvider>
+          <NotificationRouter />
           <Stack
             screenOptions={{
               headerTintColor: theme.accent,

@@ -207,23 +207,28 @@ export default function SettingsScreen() {
               emoji="✉️"
               label="Data request / support"
               onPress={() => router.push('/legal/data-request')}
+              last={!user}
             />
-            <SettingsRow
-              emoji="↩️"
-              label={withdrawing ? 'Withdrawing consent…' : 'Withdraw consent'}
-              onPress={confirmWithdrawConsent}
-              destructive
-              last
-            />
+            {user ? (
+              <SettingsRow
+                emoji="↩️"
+                label={withdrawing ? 'Withdrawing consent…' : 'Withdraw consent'}
+                onPress={confirmWithdrawConsent}
+                destructive
+                last
+              />
+            ) : null}
           </SettingsSection>
 
           <SettingsSection title="DANGER ZONE">
-            <SettingsRow
-              emoji="🗑️"
-              label={deleting ? 'Deleting account…' : 'Delete account'}
-              onPress={confirmDeleteAccount}
-              destructive
-            />
+            {user ? (
+              <SettingsRow
+                emoji="🗑️"
+                label={deleting ? 'Deleting account…' : 'Delete account'}
+                onPress={confirmDeleteAccount}
+                destructive
+              />
+            ) : null}
             {/*
               Only offered on sample data. With a real account the swipes and
               matches live on the server, so this would clear local state and

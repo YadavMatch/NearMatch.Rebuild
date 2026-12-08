@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
@@ -24,8 +25,10 @@ type Props = {
  */
 export function ProfilePhoto({ emoji, name, style, size = 64, background, photoUrl }: Props) {
   const theme = useTheme();
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = Boolean(photoUrl && failedUrl === photoUrl);
 
-  if (photoUrl) {
+  if (photoUrl && !failed) {
     return (
       <View
         style={[styles.container, { backgroundColor: background ?? theme.photoBackground }, style]}
@@ -40,6 +43,7 @@ export function ProfilePhoto({ emoji, name, style, size = 64, background, photoU
           // session without persisting a dead link.
           cachePolicy="memory"
           transition={150}
+          onError={() => setFailedUrl(photoUrl)}
         />
       </View>
     );

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { forwardRef, useImperativeHandle } from 'react';
+import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -35,11 +35,14 @@ type Props = {
   /** Called once the card has left the screen. */
   onDecision: (profile: Profile, decision: Decision) => void;
   onOpenProfile: (profileId: string) => void;
+  /** Whether a like can commit right now; when false, the card snaps back and opens the paywall. */
+  canLike?: boolean;
+  onLikeBlocked?: () => void;
   colors: typeof Colors.light | typeof Colors.dark;
 };
 
 export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
-  { profile, onDecision, onOpenProfile, colors },
+  { profile, onDecision, onOpenProfile, canLike = true, onLikeBlocked, colors },
   ref,
 ) {
   const { width, height } = useWindowDimensions();
@@ -47,6 +50,7 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);
+  const hasExited = useRef(false);
   // Captured at gesture start so grabbing a card mid-spring continues from
   // where it is on screen instead of teleporting back to zero.
   const startX = useSharedValue(0);
@@ -63,6 +67,18 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
    * only reading or writing during render is not.
    */
   function runExit(decision: Decision, velocityX = 0) {
+    if (decision !== 'pass' && !canLike) {
+      x.set(withSpring(0, { duration: 300, dampingRatio: 0.8 }));
+      y.set(withSpring(0, { duration: 300, dampingRatio: 0.8 }));
+      onLikeBlocked?.();
+      return;
+    }
+
+    if (hasExited.current) {
+      return;
+    }
+    hasExited.current = true;
+
     const direction = decision === 'like' ? 1 : -1;
     const target = direction * width * 1.5;
 
@@ -215,7 +231,7 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
           accessibilityLabel={`Open ${profile.name}'s full profile`}
           style={styles.body}>
           <View style={styles.nameRow}>
-            <ThemedText style={styles.name}>
+            <ThemedText style={styles.name} numberOfLines={1}>
               {profile.name}
               <ThemedText style={[styles.age, { color: colors.textSecondary }]}>
                 , {profile.age}
@@ -288,6 +304,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 34,
     fontWeight: '700',
+    flexShrink: 1,
   },
   age: {
     fontFamily: Fonts.rounded,

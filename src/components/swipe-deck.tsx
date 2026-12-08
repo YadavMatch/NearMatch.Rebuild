@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { css, cubicBezier } from 'react-native-reanimated';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfilePhoto } from '@/components/profile-photo';
@@ -16,11 +17,17 @@ type Props = {
   profiles: Profile[];
   onDecision: (profile: Profile, decision: Decision) => void;
   onOpenProfile: (profileId: string) => void;
-  /** Opens a conversation without deciding, the middle action. */
-  onMessage: (profile: Profile) => void;
+  canLike?: boolean;
+  onLikeBlocked?: () => void;
 };
 
-export function SwipeDeck({ profiles, onDecision, onOpenProfile, onMessage }: Props) {
+export function SwipeDeck({
+  profiles,
+  onDecision,
+  onOpenProfile,
+  canLike = true,
+  onLikeBlocked,
+}: Props) {
   const theme = useTheme();
   const topCard = useRef<SwipeCardHandle>(null);
 
@@ -49,6 +56,8 @@ export function SwipeDeck({ profiles, onDecision, onOpenProfile, onMessage }: Pr
                   profile={profile}
                   onDecision={onDecision}
                   onOpenProfile={onOpenProfile}
+                  canLike={canLike}
+                  onLikeBlocked={onLikeBlocked}
                   colors={theme as typeof Colors.light}
                 />
               </View>
@@ -56,10 +65,11 @@ export function SwipeDeck({ profiles, onDecision, onOpenProfile, onMessage }: Pr
               // Cards behind are inert. Their transform changes when the deck
               // advances, and the CSS transition animates that promotion for
               // free — no gesture, no shared value needed.
-              <View
+              <Animated.View
                 key={profile.id}
                 style={[
                   StyleSheet.absoluteFill,
+                  animatedStyles.behind,
                   styles.behind,
                   {
                     backgroundColor: theme.backgroundElement,
@@ -79,35 +89,25 @@ export function SwipeDeck({ profiles, onDecision, onOpenProfile, onMessage }: Pr
                     style={styles.behindPhotoInner}
                   />
                 </View>
-              </View>
+              </Animated.View>
             ),
           )}
       </View>
 
       {/*
-        Three actions, as in the design. Every one is a labelled button, so
-        nothing is reachable only by swiping — that would lock out anyone
-        using a screen reader or with limited motor control.
+        Every action is a labelled button, so nothing is reachable only by
+        swiping — that would lock out anyone using a screen reader or with
+        limited motor control.
       */}
       <View style={styles.actions}>
         <ActionButton
           glyph="✕"
-          size={60}
+          size={64}
           colour={theme.pass}
           background={theme.verifiedPale}
           disabled={!top}
           onPress={() => handleButton('pass')}
           label={top ? `Pass on ${top.name}` : 'Pass'}
-        />
-        <ActionButton
-          glyph="💬"
-          size={52}
-          colour={theme.textSecondary}
-          background={theme.backgroundElement}
-          borderColour={theme.border}
-          disabled={!top}
-          onPress={() => (top ? onMessage(top) : undefined)}
-          label={top ? `Message ${top.name}` : 'Message'}
         />
         <ActionButton
           glyph="♥"
@@ -128,7 +128,6 @@ function ActionButton({
   size,
   colour,
   background,
-  borderColour,
   disabled,
   onPress,
   label,
@@ -137,7 +136,6 @@ function ActionButton({
   size: number;
   colour: string;
   background: string;
-  borderColour?: string;
   disabled: boolean;
   onPress: () => void;
   label: string;
@@ -156,8 +154,6 @@ function ActionButton({
           height: size,
           borderRadius: size / 2,
           backgroundColor: background,
-          borderColor: borderColour ?? 'transparent',
-          borderWidth: borderColour ? 1.5 : 0,
           opacity: disabled ? 0.45 : 1,
         },
       ]}>
@@ -167,6 +163,14 @@ function ActionButton({
     </PressableScale>
   );
 }
+
+const animatedStyles = css.create({
+  behind: {
+    transitionProperty: 'transform',
+    transitionDuration: '220ms',
+    transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
+  },
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -179,9 +183,6 @@ const styles = StyleSheet.create({
   behind: {
     borderRadius: Radius.card,
     overflow: 'hidden',
-    transitionProperty: 'transform',
-    transitionDuration: '220ms',
-    transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
   },
   behindPhoto: {
     height: 165,

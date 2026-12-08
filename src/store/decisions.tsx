@@ -14,6 +14,7 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useRef,
   type ReactNode,
 } from 'react';
 
@@ -88,6 +89,7 @@ const initialState: State = {
 type Action =
   | { type: 'hydrated'; state: Omit<State, 'hydrated'> }
   | { type: 'decided'; profileId: string; decision: Decision }
+  | { type: 'revertDecision'; profileId: string }
   | { type: 'undone' }
   | { type: 'blocked'; profileId: string }
   | { type: 'reported'; report: Report }
@@ -120,6 +122,21 @@ function reducer(state: State, action: Action): State {
       return action.decision === 'pass'
         ? { ...state, passed: add(state.passed, action.profileId), history }
         : { ...state, liked: add(state.liked, action.profileId), history };
+    }
+    case 'revertDecision': {
+      // Targeted rollback for an optimistic swipe whose network request failed,
+      // so concurrent swipes on other profiles are left untouched.
+      const idx = state.history.findLastIndex((entry) => entry.profileId === action.profileId);
+      const nextHistory =
+        idx === -1
+          ? state.history
+          : [...state.history.slice(0, idx), ...state.history.slice(idx + 1)];
+      return {
+        ...state,
+        liked: remove(state.liked, action.profileId),
+        passed: remove(state.passed, action.profileId),
+        history: nextHistory,
+      };
     }
     case 'undone': {
       const last = state.history.at(-1);
@@ -164,15 +181,16 @@ function reducer(state: State, action: Action): State {
     case 'reported':
       return { ...state, reports: [...state.reports, action.report] };
     case 'reset':
-      // Keeps `seenWelcome`, so resetting swipes during development does not
-      // also throw the welcome screen back in your face.
+      // Keeps `seenWelcome` and age-gate fields, so resetting swipes or
+      // signing out does not throw the welcome/age gate back up, while
+      // clearing user decisions and `premium`.
       return {
         ...initialState,
         seenWelcome: state.seenWelcome,
         ageConfirmedAt: state.ageConfirmedAt,
         dateOfBirth: state.dateOfBirth,
         underageBlockedAt: state.underageBlockedAt,
-        premium: state.premium,
+        premium: false,
         hydrated: true,
       };
     default:
@@ -220,8 +238,9 @@ type DecisionsValue = {
 const DecisionsContext = createContext<DecisionsValue | undefined>(undefined);
 
 export function DecisionsProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, ready: authReady } = useAuth();
   const [state, dispatch] = useReducer(reducer, initialState);
+  const previousUserIdRef = useRef<string | null>(null);
 
   // Read persisted state once on mount. A corrupt or absent value is not an
   // error worth surfacing — we just start fresh.
@@ -325,7 +344,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       const result = await registerLike(profileId);
       return result.matched ? result.conversationId : undefined;
     } catch (e) {
-      dispatch({ type: 'undone' });
+      dispatch({ type: 'revertDecision', profileId });
       throw e;
     }
   }, []);
@@ -336,7 +355,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       const result = await registerSuperLike(profileId);
       return result.matched ? result.conversationId : undefined;
     } catch (e) {
-      dispatch({ type: 'undone' });
+      dispatch({ type: 'revertDecision', profileId });
       throw e;
     }
   }, []);
@@ -347,8 +366,8 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const block = useCallback(async (profileId: string) => {
-    dispatch({ type: 'blocked', profileId });
     await blockUser(profileId);
+    dispatch({ type: 'blocked', profileId });
   }, []);
 
   const report = useCallback(
@@ -358,6 +377,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       context: ReportContext = 'profile',
       conversationId?: string,
     ) => {
+      await submitReport(profileId, reason, context, conversationId);
       dispatch({
         type: 'reported',
         report: {
@@ -371,7 +391,6 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       // Reporting someone also blocks them — nobody reports a person and then
       // wants to keep seeing them or hearing from them.
       dispatch({ type: 'blocked', profileId });
-      await submitReport(profileId, reason, context, conversationId);
     },
     [],
   );
@@ -379,6 +398,21 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
   const setPremium = useCallback(async (premium: boolean) => {
     dispatch({ type: 'setPremium', premium });
   }, []);
+
+  // Clear per-account decisions and entitlement when signing out or switching
+  // accounts so one account never inherits another's swipes, blocks, or tier.
+  useEffect(() => {
+    if (!authReady) {
+      return;
+    }
+    const nextUserId = user?.id ?? null;
+    const prevUserId = previousUserIdRef.current;
+    previousUserIdRef.current = nextUserId;
+
+    if (prevUserId !== null && prevUserId !== nextUserId) {
+      dispatch({ type: 'reset' });
+    }
+  }, [authReady, user?.id]);
 
   // With an account, Premium is whatever the server says — the same value the
   // like-limit trigger reads. The Settings toggle is a seed-data affordance;
@@ -434,11 +468,9 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     const excludedIds = [...new Set([...state.liked, ...state.passed, ...state.blocked])];
     const last = state.history.at(-1);
 
-    // Counted from the start of the local day. The backend counts from
-    // date_trunc('day', now()) in the same way; this mirrors it so the two
-    // do not disagree about when the quota resets.
+    // Counted from the start of the UTC day, matching Postgres `date_trunc('day', now())`.
     const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    startOfDay.setUTCHours(0, 0, 0, 0);
     const likesUsedToday = state.history.filter(
       (entry) => entry.decision !== 'pass' && new Date(entry.at).getTime() >= startOfDay.getTime(),
     ).length;

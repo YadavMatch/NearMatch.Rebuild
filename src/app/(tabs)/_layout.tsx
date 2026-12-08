@@ -1,14 +1,16 @@
 import { Redirect, Tabs } from 'expo-router';
 
 import { TabBar } from '@/components/tab-bar';
+import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
 export default function TabLayout() {
+  const { ready: authReady } = useAuth();
   const { state } = useDecisions();
 
-  // Nothing until storage has been read, otherwise the gates flash up for
-  // people who have already passed them.
-  if (!state.hydrated) {
+  // Wait for both local decision storage AND Supabase session hydration so
+  // screens never render seed profiles briefly for a signed-in user.
+  if (!state.hydrated || !authReady) {
     return null;
   }
 
