@@ -42,9 +42,11 @@ Migrations `0001`–`0016` are in `main`.
 
 ### Which of these are applied to the live project
 
-**Unknown past `0008`, and you must check rather than assume.** As of this
-session's last observation, the live project (`gsogrvpstliezlurjsvf`) had
-`0001`–`0008` applied, plus whatever the owner has run since.
+**Verified live on `gsogrvpstliezlurjsvf` on 8 December 2026 (`supabase_mcp`):**
+- `part1-preflight.sql`: `0008`, `0009`, `0010` (`is_discoverable` default + clamp trigger), and `messages` in `supabase_realtime` are all **applied** (`0` placeholder profiles discoverable).
+- `A-preflight-0011-0016.sql`: all 8 checks for migrations `0011`–`0016` read **`applied`** (`0` fabricated `1900-01-01` dates of birth remain).
+- `D-postcheck.sql`: **8 of 8 PASS**.
+- `supabase/tests/verify_on_supabase.sql`: **26 of 27 PASS**. Only check `#4` (`No table left without a policy`) fails due to the `0`-row stray table `public."SQL Editor"` (`DROP TABLE` confirmations were auto-cancelled by the MCP client, so run `drop table if exists public."SQL Editor";` directly in the Supabase Dashboard SQL Editor).
 
 Run `supabase/tests/verify_on_supabase.sql` in the SQL editor. It reports 27
 checks covering `0001`–`0010` and `0016`. Checks 1 and 15 are expected to fail
@@ -102,20 +104,11 @@ scored 33/34 when last run. Before you run it:
 
 ---
 
-## Open issues
+## Open issues (live verification status)
 
-- [#13](https://github.com/YadavMatch/My-rebuild/issues/13) — part 2 is done
-  (`0010`); part 1, hiding the ~78 existing placeholder profiles, needs the
-  service role. Paste `docs/sql-editor/part4-cleanup.sql`. It deletes nobody —
-  it takes them out of the feed and leaves the accounts intact, because some
-  may be real people who abandoned onboarding and could come back.
-- [#20](https://github.com/YadavMatch/My-rebuild/issues/20) — realtime
-  messages are not delivered on the live project. The app subscribes
-  correctly; `messages` is not in the `supabase_realtime` publication. One
-  statement fixes it: `docs/sql-editor/part2-realtime.sql`. Check 15 of
-  `verify_on_supabase.sql` confirms it. This was proved to be database-side,
-  not client-side, by showing that a broadcast arrives over the same socket
-  while `postgres_changes` delivers nothing.
+- [#13](https://github.com/YadavMatch/My-rebuild/issues/13) — **Verified resolved live on 8 Dec 2026:** `0010` is applied and `placeholder profiles still discoverable` is `0`.
+- [#20](https://github.com/YadavMatch/My-rebuild/issues/20) — **Verified resolved live on 8 Dec 2026:** `messages` is published in `supabase_realtime` (check 15 of `verify_on_supabase.sql` reads `PASS`).
+- **Remaining launch cleanup:** Drop the empty `0`-row stray table `public."SQL Editor"` in the Supabase SQL Editor, decide whether to set `discovery_radius_m` on the `10` kept `demo.*` TestFlight seed accounts (currently `null`) or remove them before App Store launch, and re-enable **Confirm email** in Authentication settings.
 
 ---
 
@@ -257,13 +250,12 @@ have to be deleted in GitHub's UI.
 
 ---
 
-## Test accounts owed cleanup in the live project
+## Test accounts cleanup in the live project
 
-Created by this session and not removable without admin access:
+Cleaned up live on 8 December 2026: **140** harness/test accounts (`nearmatch.rls.*`, `nearmatch.feedcheck.*`, `rt*`, `live.*`, `app.*`, `setup.*`, `pair.*`, `msg.*`, `cap*`, `bucket.*`, `probe.*`, `viewer.*`, `loc.*`) were deleted from `auth.users`. Remaining (`11` total):
 
-- `claude-verify-test-1795746515@example.com` — `44e2debb-8419-4b41-9f43-373393e55b61`
-- `claude-verify-test-1795751324@example.com` — `469fb574-83b0-4f9f-b41d-ec4a836721b2`
-- nine accounts prefixed `nearmatch.rls.` from the RLS harness
+- `1` owner account: `yfor2890@gmail.com` (`discovery_radius_m = 150000`)
+- `10` `demo.*` seed profiles intentionally retained for TestFlight verification (note: `discovery_radius_m` is `null` on these rows, so `discover_feed()` hides them until a radius is set)
 
 Sandbox Persona inquiries created during testing were all redacted.
 
