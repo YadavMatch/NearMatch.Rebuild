@@ -47,6 +47,7 @@ export default function AgeGateScreen() {
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
+  const [consented, setConsented] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   type InputRef = React.ComponentRef<typeof TextInput>;
@@ -55,6 +56,7 @@ export default function AgeGateScreen() {
 
   const parsed = useMemo(() => parseDate(day, month, year), [day, month, year]);
   const complete = day.length > 0 && month.length > 0 && year.length === 4;
+  const canContinue = complete && consented;
 
   // Navigate only after DecisionsContext commits the updated state, so
   // WelcomeScreen never reads a stale null `ageConfirmedAt` and redirects back.
@@ -86,6 +88,11 @@ export default function AgeGateScreen() {
       return;
     }
 
+    if (!consented) {
+      setError('Please acknowledge and consent that you are 18 or older to continue.');
+      return;
+    }
+
     await confirmAge(parsed).catch(() => {});
   }
 
@@ -108,12 +115,19 @@ export default function AgeGateScreen() {
             keyboardDismissMode="on-drag"
             automaticallyAdjustKeyboardInsets>
             <View style={styles.content}>
+              <View style={styles.badge}>
+                <ThemedText style={styles.badgeLabel}>
+                  {MIN_AGE}+ ADULTS ONLY · CONSENT REQUIRED
+                </ThemedText>
+              </View>
+
               <ThemedText style={styles.title} accessibilityRole="header">
-                What&apos;s your date of birth?
+                Confirm your age &amp; consent
               </ThemedText>
               <ThemedText style={styles.body}>
-                You must be {MIN_AGE} or older to use {APP_NAME}. We keep your date of birth to
-                confirm this, and your age is never shown to anyone else.
+                You must be {MIN_AGE} or older to join {APP_NAME}. Enter your date of birth and
+                confirm consent before creating an account or signing in — your exact date of birth
+                is never shown to anyone else.
               </ThemedText>
 
               <View style={styles.fields}>
@@ -161,6 +175,43 @@ export default function AgeGateScreen() {
                 />
               </View>
 
+              <View style={[styles.consentCard, consented && styles.consentCardChecked]}>
+                <Pressable
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setConsented((prev) => !prev);
+                    setError(null);
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: consented }}
+                  accessibilityLabel={`Acknowledge and consent that I am ${MIN_AGE} or older`}
+                  style={styles.consentRow}>
+                  <View style={[styles.checkbox, consented && styles.checkboxChecked]}>
+                    {consented ? <ThemedText style={styles.checkmark}>✓</ThemedText> : null}
+                  </View>
+                  <ThemedText style={styles.consentText}>
+                    I acknowledge and consent that I am at least {MIN_AGE} years old, agree to the
+                    Terms &amp; Conditions and Privacy Policy, and consent to {APP_NAME} recording
+                    my age confirmation.
+                  </ThemedText>
+                </Pressable>
+                <View style={styles.consentLinksRow}>
+                  <Pressable
+                    onPress={() => router.push('/legal/terms')}
+                    accessibilityRole="link"
+                    hitSlop={8}>
+                    <ThemedText style={styles.consentLink}>Terms &amp; Conditions</ThemedText>
+                  </Pressable>
+                  <ThemedText style={styles.consentLinkSep}>·</ThemedText>
+                  <Pressable
+                    onPress={() => router.push('/legal/privacy')}
+                    accessibilityRole="link"
+                    hitSlop={8}>
+                    <ThemedText style={styles.consentLink}>Privacy Policy</ThemedText>
+                  </Pressable>
+                </View>
+              </View>
+
               {error ? (
                 <ThemedText style={styles.error} accessibilityLiveRegion="polite">
                   {error}
@@ -170,18 +221,19 @@ export default function AgeGateScreen() {
               <View style={styles.actions}>
                 <PressableScale
                   onPress={submit}
-                  disabled={!complete}
+                  disabled={!canContinue}
                   accessibilityRole="button"
-                  accessibilityLabel={`Confirm I am ${MIN_AGE} or older`}
-                  accessibilityState={{ disabled: !complete }}
-                  style={[styles.button, { opacity: complete ? 1 : 0.5 }]}>
+                  accessibilityLabel={`Confirm ${MIN_AGE}+ consent and continue to sign in`}
+                  accessibilityState={{ disabled: !canContinue }}
+                  style={[styles.button, { opacity: canContinue ? 1 : 0.5 }]}>
                   <ThemedText style={styles.buttonLabel}>
-                    I&apos;m {MIN_AGE} or older — continue
+                    Confirm {MIN_AGE}+ &amp; continue
                   </ThemedText>
                 </PressableScale>
 
                 <ThemedText style={styles.legal}>
-                  Confirming records the date and time of your declaration.
+                  Next: sign up or log in. Confirming records the date and time of your{' '}
+                  {MIN_AGE}+ consent.
                 </ThemedText>
               </View>
             </View>
@@ -281,6 +333,86 @@ const styles = StyleSheet.create({
   },
   content: {
     gap: Spacing.three,
+  },
+  badge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 6,
+    borderRadius: Radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  badgeLabel: {
+    fontFamily: Fonts.rounded,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    color: '#FFFFFF',
+  },
+  consentCard: {
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
+  consentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+  },
+  consentCardChecked: {
+    borderColor: '#FFFFFF',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  checkboxChecked: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#FFFFFF',
+  },
+  checkmark: {
+    fontFamily: Fonts.rounded,
+    fontSize: 15,
+    fontWeight: '800',
+    lineHeight: 18,
+    color: '#D1674A',
+  },
+  consentText: {
+    flex: 1,
+    fontFamily: Fonts.rounded,
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: '500',
+    color: 'rgba(255,255,255,0.92)',
+  },
+  consentLinksRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingLeft: 32,
+  },
+  consentLinkSep: {
+    color: 'rgba(255,255,255,0.55)',
+    fontSize: 14,
+  },
+  consentLink: {
+    fontFamily: Fonts.rounded,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    textDecorationLine: 'underline',
   },
   title: {
     fontFamily: Fonts.rounded,

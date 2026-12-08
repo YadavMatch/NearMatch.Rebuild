@@ -98,7 +98,7 @@ type Action =
   | { type: 'ageConfirmed'; dateOfBirth: string }
   | { type: 'underage' }
   | { type: 'setPremium'; premium: boolean }
-  | { type: 'reset' };
+  | { type: 'reset'; clearConsent?: boolean };
 
 /** Adds an id to a list without duplicating it. */
 function add(list: string[], id: string): string[] {
@@ -181,14 +181,14 @@ function reducer(state: State, action: Action): State {
     case 'reported':
       return { ...state, reports: [...state.reports, action.report] };
     case 'reset':
-      // Keeps `seenWelcome` and age-gate fields, so resetting swipes or
-      // signing out does not throw the welcome/age gate back up, while
-      // clearing user decisions and `premium`.
+      // Keeps `seenWelcome` and age-gate fields on normal sign-out/sample reset,
+      // unless `clearConsent` is explicitly requested (e.g., Withdraw consent or
+      // Delete account). `underageBlockedAt` is always preserved as a hard stop.
       return {
         ...initialState,
-        seenWelcome: state.seenWelcome,
-        ageConfirmedAt: state.ageConfirmedAt,
-        dateOfBirth: state.dateOfBirth,
+        seenWelcome: action.clearConsent ? false : state.seenWelcome,
+        ageConfirmedAt: action.clearConsent ? null : state.ageConfirmedAt,
+        dateOfBirth: action.clearConsent ? null : state.dateOfBirth,
         underageBlockedAt: state.underageBlockedAt,
         premium: false,
         hydrated: true,
@@ -232,7 +232,7 @@ type DecisionsValue = {
     context?: ReportContext,
     conversationId?: string,
   ) => Promise<void>;
-  reset: () => Promise<void>;
+  reset: (options?: { clearConsent?: boolean }) => Promise<void>;
 };
 
 const DecisionsContext = createContext<DecisionsValue | undefined>(undefined);
@@ -454,8 +454,8 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'showWelcome' });
   }, []);
 
-  const reset = useCallback(async () => {
-    dispatch({ type: 'reset' });
+  const reset = useCallback(async (options?: { clearConsent?: boolean }) => {
+    dispatch({ type: 'reset', clearConsent: options?.clearConsent });
     // Conversations are reset too. Clearing the swipes while leaving matches
     // behind would leave conversations with people who are back in the deck.
     await Promise.all([

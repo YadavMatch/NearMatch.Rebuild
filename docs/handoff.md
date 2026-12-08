@@ -1,10 +1,24 @@
-# Handoff — 8 December 2026 (updated from 27 November 2026)
+# Handoff — 9 December 2026 (updated from 8 December 2026)
 
 Written for whoever picks this up next, agent or human. It records where
 things actually stand, what is unproven, and the traps that cost time to
 find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
+
+## Latest Update (9 December 2026)
+
+- **App Store Review Status (`NearMatch.Rebuild`, App ID `6840116941`, Build `10` / `1.0.0`):**
+  - Submitted **Dec 8, 2026 at 10:02 AM IST** (Submission ID `06424d7c-7d61-4650-b32f-4a1eb7cfaa44`).
+  - Entered `In Review` and returned **`Rejected` (`Unresolved Issues`)** on **Dec 8, 2026 at 9:24 PM IST** under **`Guideline 2.1 - Information Needed - New App Submission` (`2.1.0 Performance: App Completeness`)**.
+  - **No crash or code defect reported.** Apple requested a 7-point reply (and matching App Review Notes) including a **physical iOS device screen recording** showing launch, account registration, login, account deletion, UGC, and Report/Block. No new build is needed to reply.
+- **App Store Connect Subscriptions Check (9 Dec 2026):**
+  - Subscription Group **`NearMatch Premium`** (`ID: 22678445`, status `Prepare for Submission`) exists, with **`0` Auto-Renewable Subscriptions** and **`0` In-App Purchases** configured yet (no product IDs or prices created yet). Do not expose purchase buttons in production until products are created inside group `22678445` and wired via StoreKit/RevenueCat (Guideline 3.1.1).
+- **Code & Documentation Updates (`feat/age-consent-and-docs`):**
+  - Upgraded `src/app/age-gate.tsx` into a first-screen **18+ Acknowledgement & Consent** mask (DOB + mandatory consent checkbox + tappable Terms/Privacy links before Welcome → Sign Up/Log In).
+  - Updated `src/store/decisions.tsx` and `src/app/(tabs)/settings.tsx` so **Withdraw consent** and **Delete account** clear local 18+ consent (`reset({ clearConsent: true })`) and return to `/age-gate`; added a server-entitlement-only `👑 NearMatch Premium active` membership row in Settings for recognized Premium members (`state.premium === true`).
+  - Replaced boilerplate `README.md` with full system architecture, Mermaid onboarding/consent flow diagram, branch strategy, migration ledger, and release status.
+  - Preserved `react-native-purchases` (`12.1.0`) separately on `feature/storekit-subscriptions`.
 
 ---
 
