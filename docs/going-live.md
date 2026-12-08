@@ -5,40 +5,39 @@ cannot be finished from code alone, because they need accounts only you can
 open. This says exactly what each one needs and what is already waiting for
 it.
 
-## Migrations
+## Migrations & Live SQL Verification
 
-Apply in order, in the SQL editor. Each is wrapped in a transaction, so a
-failure leaves nothing half-applied.
+Migrations `0001`–`0016` live in `supabase/migrations/`. To bring the live
+project (`gsogrvpstliezlurjsvf`) cleanly up to date without guesswork, follow
+[`docs/sql-editor/README.md`](sql-editor/README.md) in the Supabase Dashboard
+SQL Editor:
 
-| File | What it does |
-| --- | --- |
-| `0001_initial_schema.sql` | tables, RLS, triggers, the like cap |
-| `0002_hide_geo.sql` | stops clients reading exact coordinates |
-| `0003_move_geo_private.sql` | moves `geo` to the owner-only table |
-| `0004_feed_without_location.sql` | the feed works before a location is set |
-| `0005_profile_photos.sql` | the private photo bucket and its policies |
-| `0006_message_push.sql` | push notification on a new message |
-| `0007_grants.sql` | the only way to award Premium or the badge |
+1. Run `docs/sql-editor/part1-preflight.sql` to inspect applied migrations and
+   whether `messages` is in `supabase_realtime`.
+2. Run `part2-realtime.sql` (if `messages` is missing), `part3-migrations.sql`
+   (`0008`–`0010`), and `part4-cleanup.sql` as needed.
+3. Run `A-preflight-0011-0016.sql`, inspect impact counts, then run
+   `B-apply-0011-to-0015.sql`, `C-apply-0016.sql`, and `D-postcheck.sql`.
+4. Finish with `supabase/tests/verify_on_supabase.sql` (27 checks), and
+   optionally `node supabase/tests/verify_rls.mjs` (note it creates nine
+   `nearmatch.rls.*` test accounts that must be deleted afterward).
 
-Then run `node supabase/tests/verify_rls.mjs`, which attacks the live project
-as two real users and should report every check passing.
+## 1. EAS builds, TestFlight & push notifications — configured for iOS
 
-## 1. Push notifications — needs EAS
+Built: permission flow, token registration, client cleanup on sign-out/account
+deletion (`forgetPushToken`), the database trigger that sends on a new
+message, block suppression, and deep linking into the conversation.
 
-Built: permission flow, token registration, the database trigger that sends
-on a new message, block suppression, and deep linking into the conversation.
+Current state:
 
-Needs from you:
-
-1. `eas init`, which writes `extra.eas.projectId` into **app.json**. Without
-   it `getExpoPushTokenAsync` cannot mint a token, and the app says so rather
-   than failing silently.
-2. A development build (`eas build --profile development`). Expo Go dropped
-   remote notifications on Android in SDK 53, and iOS needs the APNs
-   entitlement that only a real build carries.
-3. EAS will offer to create the APNs key on first build. Accept it.
-
-Nothing in the app changes after that; the token registers on first launch.
+1. `extra.eas.projectId` (`084a73e0-c7b8-4b28-969d-c2c0a5181b54`), `eas.json`
+   (`KP5Y9FLN2S` / `ascAppId` `6840116941`, `autoIncrement: true`), and
+   `.eas/workflows/deploy.yml` (scoped to iOS) are configured.
+2. Production iOS Build #10 (`1.0.0 (10)`, commit `cd7e979`) finished cleanly
+   and TestFlight submission `12805ae9-fbf6-4304-afe3-8ae1687c4d10` finished.
+3. Still verify end-to-end APNs notification delivery on a real device via
+   TestFlight before App Store submission, and follow the pre-build checklist in
+   `AGENTS.md` before creating Build #11+.
 
 ## 2. Premium — needs an Apple Developer account
 

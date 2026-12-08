@@ -1,8 +1,8 @@
-# Handoff — 27 November 2026
+# Handoff — 8 December 2026 (updated from 27 November 2026)
 
 Written for whoever picks this up next, agent or human. It records where
 things actually stand, what is unproven, and the traps that cost time to
-find. Everything here was observed in this session, not inferred.
+find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
@@ -176,9 +176,11 @@ Also outstanding there:
   401 rather than 503 today proves a secret *is* set — the Production one.
 - Open item 4 of the decision record: Persona's own consent screen says
   biometric data is kept "for no more than 3 years" and used to "improve
-  Persona's platform", while `src/app/edit-profile.tsx` tells the user both
-  images "are deleted once the check finishes". No code fixes that. It is a
-  launch blocker and a decision about what you are willing to promise.
+  Persona's platform", while earlier `src/app/edit-profile.tsx` copy told
+  users both images "are deleted once the check finishes". The ID Verification
+  section in `src/app/edit-profile.tsx` was hidden for v1.0 (`2a3c653`), so
+  users cannot trigger it in the release build, but resolving that policy
+  contradiction remains a launch blocker before re-enabling verification.
 
 ---
 
@@ -233,10 +235,22 @@ one. The lesson generalises: a `not null` column with no honest value to put
 in it gets a placeholder, and a placeholder satisfies every `is not null`
 gate downstream.
 
-**The Expo token in this environment is expired** — `api.expo.dev` returns
-401 on every path, so `expo install --fix`, `expo-doctor` against the API and
-`eas build` all fail here. CI's Project health job runs `expo-doctor`
-successfully, so use that as the check.
+**EAS CLI and Apple signing are now configured and working.**
+`nearmatch.in2010` is authenticated, `bunx expo install --fix` and
+`bunx expo-doctor` (`20/20`) run cleanly, `eas.json` carries
+`EXPO_APPLE_TEAM_ID` (`KP5Y9FLN2S`), `appleTeamId`, `ascAppId` (`6840116941`),
+and `autoIncrement: true`, and `EXPO_PUBLIC_SUPABASE_URL` / `_ANON_KEY` are
+scoped to `production`, `preview`, and `development` in EAS. Production iOS
+Build #10 (`e1c7fa1c-ce47-4597-b1ae-0f9950ef1258`, commit `cd7e979`, Version
+`1.0.0`, Build `10`) and TestFlight submission
+(`12805ae9-fbf6-4304-afe3-8ae1687c4d10`) both finished cleanly. Before any new
+build or submission, follow the mandatory **Pre-Build & Pre-Submit Verification
+Protocol** in `AGENTS.md` (past submission failures `532fdcc9`, `eaee37fd`, and
+`430f78c0` came from re-submitting duplicate build numbers with
+`EAS_UPLOAD_TO_ASC_VERSION_DUPLICATE`). Note that in sandboxed agent runs,
+`eas-cli` requires unsandboxed execution to read `~/.expo/state.json`, and
+`supabase_mcp` currently returns `oauth2: cannot fetch token: 404 Not Found`
+until re-authenticated.
 
 **The agent proxy blocks git ref deletion** (HTTP 403), so stale branches
 have to be deleted in GitHub's UI.
