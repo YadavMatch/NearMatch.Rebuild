@@ -34,6 +34,20 @@ Run lint and typecheck before declar ing any task done.
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
 Docs: https://docs.expo.dev/eas/index.md
 
+### Pre-Build & Pre-Submit Verification Protocol (Mandatory)
+
+Before running any new `eas build` or `eas submit`:
+
+1. **Audit prior failures first**: Run `bunx eas-cli build:list --limit 5 --non-interactive` and `bunx eas-cli workflow:runs --limit 5`, then inspect any `errored` / `FAILURE` run with `build:view` / `submit:view` / `workflow:view`. Fix the exact root cause before starting another build or submission (never re-submit a build number already on App Store Connect).
+2. **Run all local verification gates**:
+   - `npm run typecheck` (`0` errors)
+   - `npm run lint` (`0` errors, `0` warnings)
+   - `bunx expo install --check` (up to date)
+   - `bunx expo-doctor` (`20/20` checks pass)
+   - `bunx eas-cli workflow:validate .eas/workflows/deploy.yml` (valid YAML)
+   - `npx expo export --platform ios` (clean Hermes bundle)
+3. **Confirm non-interactive signing & env config**: Ensure `eas.json` has `autoIncrement: true`, `appleTeamId`, `ascAppId`, and `EXPO_APPLE_TEAM_ID` configured, and public `EXPO_PUBLIC_*` env vars are not scoped exclusively to `production` if GitHub workflows read them.
+
 ## Rules
 
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.

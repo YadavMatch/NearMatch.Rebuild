@@ -16,13 +16,17 @@
     },
     "production": {
       "autoIncrement": true,
-      "channel": "production"
+      "channel": "production",
+      "env": {
+        "EXPO_APPLE_TEAM_ID": "KP5Y9FLN2S"
+      }
     }
   },
   "submit": {
     "production": {
       "ios": {
-        "appleTeamId": "KP5Y9FLN2S"
+        "appleTeamId": "KP5Y9FLN2S",
+        "ascAppId": "6840116941"
       }
     }
   }
