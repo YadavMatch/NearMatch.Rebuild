@@ -18,6 +18,7 @@ import {
 } from 'react';
 
 import {
+  blockUser,
   fetchEntitlement,
   registerLike,
   registerPass,
@@ -347,6 +348,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
 
   const block = useCallback(async (profileId: string) => {
     dispatch({ type: 'blocked', profileId });
+    await blockUser(profileId);
   }, []);
 
   const report = useCallback(

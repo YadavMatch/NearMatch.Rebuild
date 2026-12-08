@@ -681,6 +681,20 @@ async function recordSwipe(
   return data ? { matched: true, conversationId: data.id } : { matched: false };
 }
 
+/**
+ * Inserts a row into `blocks`, ignoring duplicate-key errors so blocking an
+ * already-blocked member is idempotent.
+ */
+export async function blockUser(profileId: string): Promise<void> {
+  const me = requireUser();
+  const { error } = await supabase()
+    .from('blocks')
+    .insert({ blocker_id: me, blocked_id: profileId });
+  if (error && error.code !== '23505') {
+    throw new Error(error.message);
+  }
+}
+
 export const supabaseService: DataService = {
   async fetchDeck(_excludedIds: string[]): Promise<Profile[]> {
     // The exclusions are server-side: discover_feed already drops anyone
@@ -824,6 +838,6 @@ export const supabaseService: DataService = {
     }
     // Reporting also blocks, because a report that leaves the other person
     // able to message you is not much use.
-    await supabase().from('blocks').insert({ blocker_id: me, blocked_id: profileId });
+    await blockUser(profileId);
   },
 };

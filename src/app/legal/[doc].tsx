@@ -1,43 +1,44 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 
 import { EmptyState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { APP_NAME } from '@/constants/app';
-import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-/**
- * Placeholder legal text.
- *
- * These are honest stubs, not a policy. Shipping invented legal copy would
- * be worse than shipping none — a privacy policy has to describe what the
- * app actually does with data, which only you can write, and for a dating
- * app it is reviewed before the store will take it.
- */
+const SUPPORT_EMAIL = 'avnishyadav1101@icloud.com';
+
 const DOCS: Record<string, { title: string; body: string[] }> = {
   privacy: {
     title: 'Privacy Policy',
     body: [
-      `This is a placeholder. ${APP_NAME} does not yet have a privacy policy, and one has to be written before the app can be submitted.`,
-      'It must say what personal data is collected, why, how long it is kept, who it is shared with, and how someone exercises their rights over it. A dating app handles sensitive data, so this is checked closely by app stores and regulators.',
-      'Right now the app stores your swipes, matches and messages on this device only. Nothing is sent anywhere, because there is no backend yet.',
+      `This Privacy Policy explains what personal data ${APP_NAME} collects, how it is used, and the controls you have over it.`,
+      '1. Information we collect: When you create an account, we store your email address for sign-in and your date of birth (kept private solely to enforce our 18+ requirement and calculate your displayed age — never shown to other users). You may also provide your first name, job title, neighbourhood label, bio, interests, prompt answers, avatar emoji, and an optional profile photo.',
+      '2. Location & proximity: If you grant location permission, your coordinates are stored in a private owner-only record and rounded to an approximate 1 km grid. Coordinates are never exposed to other members; Discovery only displays coarse proximity labels within your chosen range.',
+      '3. Activity, safety & notifications: When signed in, we store your swipes, matches, chat messages, blocks, reports, and (if enabled) your push token. If you browse with "Skip for now", sample data and test swipes stay on your device only.',
+      '4. Storage & sharing: Account data and private profile photos are hosted on Supabase with row-level security. Profile photos use short-lived signed links accessible only to signed-in members. We do not sell your personal data or run third-party ad trackers.',
+      `5. Your rights & deletion: You can update your profile or location anytime in the app. Use Settings → Withdraw consent to hide your profile from Discovery and sign out, or Settings → Delete account to permanently erase your profile, photos, swipes, matches, and messages. You can also contact ${SUPPORT_EMAIL} for data requests.`,
     ],
   },
   terms: {
     title: 'Terms & Conditions',
     body: [
-      `This is a placeholder. ${APP_NAME} does not yet have terms of service.`,
-      'Real terms set out acceptable behaviour, what happens when someone breaks the rules, how accounts are ended, and the limits of your liability as the operator.',
-      'Apple requires a dating app to have terms that cover objectionable content and a process for acting on reports.',
+      `By creating an account or using ${APP_NAME}, you agree to these terms.`,
+      `1. 18+ eligibility: You must be at least 18 years old to use ${APP_NAME}. Misrepresenting your age or identity is prohibited.`,
+      '2. Acceptable behaviour: Treat other members with respect. Harassment, hate speech, threats, impersonation, underage accounts, explicit abuse, spam, or scams are strictly prohibited.',
+      '3. Reporting & blocking: You can block or report any profile or conversation inside the app. Blocking takes effect immediately so the blocked person cannot view your profile, match with you, or message you. Reports are reviewed and may lead to account removal.',
+      `4. Enforcement & contact: We reserve the right to restrict or terminate accounts that violate these terms. Questions can be sent to ${SUPPORT_EMAIL}.`,
     ],
   },
   'data-request': {
     title: 'Data request / support',
     body: [
-      'This is a placeholder for your support channel.',
-      'People need a way to ask for a copy of their data, ask for it to be corrected or deleted, and report a problem with another person on the app.',
-      'A real implementation puts a monitored email address or a support form here, and answers within the window your privacy policy promises.',
+      `You can manage most privacy and account actions directly inside ${APP_NAME}:`,
+      '• Update your name, bio, interests, prompts, or photo anytime in Edit profile.',
+      '• Stop matching and hide your profile from Discovery via Settings → Withdraw consent.',
+      '• Permanently delete your account, profile, photos, swipes, matches, and messages via Settings → Delete account.',
+      `For data access, correction, deletion follow-ups, safety concerns, or general support, email ${SUPPORT_EMAIL} from (or referencing) the email address registered to your ${APP_NAME} account.`,
     ],
   },
 };
@@ -59,12 +60,6 @@ export default function LegalScreen() {
         {content.title}
       </ThemedText>
 
-      <View style={[styles.notice, { backgroundColor: theme.accentPale }]}>
-        <ThemedText style={[styles.noticeText, { color: theme.accent }]}>
-          Placeholder text — not a real policy.
-        </ThemedText>
-      </View>
-
       {content.body.map((paragraph) => (
         <ThemedText key={paragraph.slice(0, 24)} style={styles.paragraph}>
           {paragraph}
@@ -84,15 +79,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.rounded,
     fontSize: 30,
     lineHeight: 38,
-    fontWeight: '700',
-  },
-  notice: {
-    borderRadius: Radius.lg,
-    padding: Spacing.three,
-  },
-  noticeText: {
-    fontFamily: Fonts.rounded,
-    fontSize: 15,
     fontWeight: '700',
   },
   paragraph: {

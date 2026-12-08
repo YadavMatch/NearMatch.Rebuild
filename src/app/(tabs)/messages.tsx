@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Pill, VerifiedBadge } from '@/components/badges';
+import { VerifiedBadge } from '@/components/badges';
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { ScreenLoading, EmptyState } from '@/components/screen-state';
@@ -75,12 +75,6 @@ export default function MessagesScreen() {
           <ThemedText style={styles.title} accessibilityRole="header">
             Messages
           </ThemedText>
-          <PressableScale
-            onPress={() => router.push('/invite')}
-            accessibilityRole="button"
-            accessibilityLabel="Invite a friend">
-            <Pill label="Invite" glyph="+" variant="tinted" />
-          </PressableScale>
         </View>
 
         {!conversations ? (

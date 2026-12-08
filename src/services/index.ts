@@ -29,6 +29,7 @@ import {
   updateMyProfile as supabaseUpdateProfile,
   deleteMyProfile as supabaseDeleteMyProfile,
   withdrawConsent as supabaseWithdrawConsent,
+  blockUser as supabaseBlockUser,
   PLACEHOLDER_NAME,
   type ProfileEdit,
   hasStoredLocation as supabaseHasLocation,
@@ -153,6 +154,13 @@ export async function deleteMyProfile(): Promise<void> {
 export async function withdrawConsent(): Promise<void> {
   if (isSupabaseConfigured && hasSupabaseSession()) {
     await supabaseWithdrawConsent();
+  }
+}
+
+/** Blocks a member server-side so they can no longer match, message, or appear. */
+export async function blockUser(profileId: string): Promise<void> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    await supabaseBlockUser(profileId);
   }
 }
 
