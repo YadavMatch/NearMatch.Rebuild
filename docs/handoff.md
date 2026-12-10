@@ -9,11 +9,9 @@ If you change something listed here, update this file in the same commit.
 ## Latest Update (11 December 2026)
 
 - **App Store Review Status (`NearMatch.Rebuild`, App ID `6840116941`, Build `10` / `1.0.0`):**
-  - Initially submitted **Dec 8, 2026 at 10:02 AM IST** (Submission ID `06424d7c-7d61-4650-b32f-4a1eb7cfaa44`); Apple replied **Dec 8 at 9:24 PM IST** with `Guideline 2.1 - Information Needed - New App Submission`.
-  - **Resolved & Resubmitted on Dec 11, 2026 at 2:58 AM IST:**
-    - Saved all 7 Guideline 2.1 points in **App Review Information → Notes** (`2,661` chars, HTTP `200`, `0` errors).
-    - Sent complete 7-point reply in **App Review Messages** (`2:56 AM IST`, HTTP `201`) with physical iPhone walkthrough attached (`nearmatch_review_walkthrough.mp4`, ID `69fdd8cb-4265-4ac5-ae2e-8bb6b7797797`, HTTP `200`).
-    - Clicked **Update Review → Resubmit to App Review** (`0` validation errors). Live status is now **`Waiting for Review`**.
+  - **APPROVED & `Ready for Distribution` on Dec 11, 2026 at 4:16 AM IST!**
+  - Submission `06424d7c-7d61-4650-b32f-4a1eb7cfaa44` (`Review Completed` / `Approved`) cleared the Dec 8 Guideline 2.1 Info Needed request after submitting our 7-point reply (`2:56 AM IST`, HTTP `201`), saved App Review Notes (`2,661` chars), and physical iPhone walkthrough (`nearmatch_review_walkthrough.mp4`, ID `69fdd8cb-4265-4ac5-ae2e-8bb6b7797797`).
+  - Release mode is **`Automatically release this version`** (India App Store).
 - **Live OTA & Supabase Review Prep (11 Dec 2026):**
   - Published `/paywall` iOS `formSheet` fix live to `production` via EAS Update (`Group: 46620d79-cc0d-4acf-acd9-eaa9b305b037`, `iOS Update ID: 01a2610f-a4d9-76d9-b6a9-9e2f3766e7c2`, runtime `e75abaff`).
   - Turned **Confirm email** OFF in Supabase Auth (`gsogrvpstliezlurjsvf/auth/providers`) to avoid the 2 emails/hr built-in SMTP cap during App Review (reconnect Custom SMTP like Resend and re-enable Confirm email after v1.0 approval).
