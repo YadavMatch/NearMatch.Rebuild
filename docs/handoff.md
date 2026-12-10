@@ -10,7 +10,7 @@ If you change something listed here, update this file in the same commit.
 
 - **`v1.1.0` Release Candidate Ready & Verified (`feat/v1.1-build11`):**
   - Renamed app from `NearMatch.Rebuild` → `NearMatch` and bumped `version` to `1.1.0` in `app.json`; set `ios.supportsTablet: false`; updated splash screen to `#241611` + `heart-mark.png`; updated Android adaptive icon to `#241611` background.
-  - Replaced default Expo blue icon with bespoke opaque `1024×1024` PNG NearMatch dual-heart icon (`assets/images/icon.png`, `assets/images/android-icon-foreground.png`, `48×48` `assets/images/favicon.png`; verified `hasAlpha: no`).
+  - Replaced default Expo blue icon with owner's exact uploaded custom artwork formatted as an opaque `1024×1024` PNG (`assets/images/icon.png`, `assets/images/android-icon-foreground.png`, `48×48` `assets/images/favicon.png`; verified `hasAlpha: no`).
   - Added `headerBackButtonDisplayMode: 'minimal'` in `src/app/_layout.tsx` (removes `< (tabs)` / `< welcome` iOS back labels).
   - Added inline **Forgot password?** flow (`src/app/sign-in.tsx`, `src/store/auth.tsx` → `resetPasswordForEmail`) and `aria-checked={consented}` on `/age-gate` consent checkbox.
   - Added `supabase/functions/delete-account/index.ts` (calls `delete_my_profile()`, purges `profile-photos/<uid>/*`, hard-deletes `auth.users` row via service-role Admin API) and wired `deleteMyProfile()` in `src/services/supabase-service.ts` to call it with graceful fallback to `delete_my_profile()`.
