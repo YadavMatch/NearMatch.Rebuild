@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "NearMatch.Rebuild",
+    "name": "NearMatch",
     "slug": "nearmatch-rebuild",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "nearmatchrebuild",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.nearmatch.rebuild",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -17,10 +17,8 @@
     "android": {
       "package": "com.nearmatch.rebuild",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#241611",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -33,9 +31,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#241611",
+          "image": "./assets/images/heart-mark.png",
+          "imageWidth": 120
         }
       ],
       [

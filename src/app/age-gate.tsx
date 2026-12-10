@@ -184,6 +184,7 @@ export default function AgeGateScreen() {
                   }}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: consented }}
+                  aria-checked={consented}
                   accessibilityLabel={`Acknowledge and consent that I am ${MIN_AGE} or older`}
                   style={styles.consentRow}>
                   <View style={[styles.checkbox, consented && styles.checkboxChecked]}>

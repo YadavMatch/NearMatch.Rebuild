@@ -1,4 +1,4 @@
-# NearMatch (`NearMatch.Rebuild`)
+# NearMatch
 
 An 18+ proximity-based dating and social discovery mobile application for India, built with **Expo SDK 58 (React Native)**, **Expo Router**, **Supabase** (PostgreSQL + PostGIS, Row-Level Security, Realtime, Private Storage, Edge Functions), and **EAS Build / Submit / Update**.
 
@@ -39,7 +39,7 @@ flowchart LR
     DB["PostgreSQL + PostGIS + RLS"]
     RT["Realtime (messages)"]
     Storage["Private Photos Bucket (Signed URLs)"]
-    Edge["Edge Functions (verification-start, verification-webhook)"]
+    Edge["Edge Functions (delete-account, verification-start, verification-webhook)"]
   end
 
   subgraph External["External Platforms"]
@@ -80,7 +80,7 @@ flowchart TD
   WelcomeCheck -- No --> Welcome["/welcome\n(Create Account · Sign In · Skip for Now)"]
   WelcomeCheck -- Yes --> Tabs
 
-  Welcome --> SignIn["/sign-in\n(Create Account / Welcome Back)"]
+  Welcome --> SignIn["/sign-in\n(Create Account · Welcome Back · Forgot Password)"]
   Welcome -->|"Skip for now"| Tabs
 
   SignIn --> NeedsSetup{"Placeholder Name / New Account?"}
@@ -109,7 +109,8 @@ flowchart TD
 | **Swipe & Match Engine** | `swipes_create_match` + `swipes_rate_limit` (migrations `0001`, `0013`) | **Live** — Server-side mutual match creation; free tier capped at `6` likes/day with advisory lock; Premium lifts cap via `entitlements`. |
 | **Realtime Chat & Push** | `supabase_realtime` (`messages`), `0006` trigger, `0014` rate limit | **Live** — 20 msg/min global and 60 msg/hr per-match server limits; push suppressed for blocked users; token cleared on sign-out/deletion. |
 | **Blocking & Reporting** | `src/app/profile/[id].tsx`, `src/app/report/[id].tsx`, migration `0015` | **Live in-app + DB** — Blocking enforced across 9 server call sites; reporting also blocks immediately. Moderator UI / photo upload screening planned for v1.1. |
-| **Withdraw Consent & Deletion** | `src/app/(tabs)/settings.tsx`, `delete_my_profile()` (`0009`) | **Live** — Withdraw Consent hides profile & signs out; Delete Account permanently erases profile/data; both clear local consent and return to `/age-gate`. |
+| **Password Recovery** | `src/app/sign-in.tsx`, `src/store/auth.tsx` | **Ready on `feat/v1.1-build11`** — Inline **Forgot password?** link calls `supabase.auth.resetPasswordForEmail()` with validation and confirmation UI. |
+| **Withdraw Consent & Deletion** | `src/app/(tabs)/settings.tsx`, `delete_my_profile()` (`0009`), `supabase/functions/delete-account` | **Live (RPC) + Hard Delete Ready on `feat/v1.1-build11`** — Withdraw Consent hides profile & signs out; Delete Account calls `delete-account` Edge Function (soft-deletes profile, purges `profile-photos/<uid>/*`, hard-deletes `auth.users` row) with graceful fallback to `delete_my_profile()`. Both clear local consent and return to `/age-gate`. |
 | **Premium Subscriptions** | `entitlements`, `grant_premium` / `revoke_premium` (`0007`), `src/app/(tabs)/premium.tsx`, `src/app/(tabs)/settings.tsx` | **Backend Ready · Recognized for Active Entitlements** — Server `entitlements` automatically unlock unlimited likes, priority ranking, and a `👑 NearMatch Premium active` membership entry in Settings when `state.premium` is true. Purchase UI stays gated until products are added to App Store Connect group `NearMatch Premium` (`22678445`, currently `0` products) and wired to RevenueCat (Guideline 3.1.1). |
 | **Identity Verification** | `supabase/functions/verification-start`, `verification-webhook` | **Hidden for v1.0** — Blocked by Persona Startup plan lacking automated *Approve Inquiry* workflow; **Didit** evaluated as v1.1 fallback (see [`docs/verification-provider.md`](docs/verification-provider.md)). |
 
@@ -138,7 +139,7 @@ NearMatch.Rebuild/
 │   │   ├── age-gate.tsx            # First-screen 18+ acknowledgement & consent gate
 │   │   ├── underage.tsx            # Permanent under-18 stop screen
 │   │   ├── welcome.tsx             # Welcome entry (Create Account / Sign In / Skip)
-│   │   ├── sign-in.tsx             # Email/password signup & login
+│   │   ├── sign-in.tsx             # Email/password signup, login, and inline Forgot Password reset
 │   │   ├── profile-setup.tsx       # Initial profile onboarding
 │   │   ├── edit-profile.tsx        # Profile editing
 │   │   ├── profile/[id].tsx        # Full profile view + Report / Block controls
@@ -157,7 +158,7 @@ NearMatch.Rebuild/
 │   └── types/                      # Shared TypeScript models & constants
 ├── supabase/
 │   ├── migrations/                 # Ordered SQL migrations 0001 through 0016
-│   ├── functions/                  # Edge Functions: verification-start, verification-webhook
+│   ├── functions/                  # Edge Functions: delete-account, verification-start, verification-webhook
 │   └── tests/                      # run.sh, run_proximity.sh, verify_on_supabase.sql, verify_rls.mjs
 ├── AGENTS.md                       # Mandatory agent & EAS pre-build verification protocol
 ├── app.json                        # Expo CNG configuration (bundleIdentifier, plugins, runtimeVersion)
@@ -174,7 +175,8 @@ Keep `main` always buildable and App-Store-safe; isolate native/monetization cha
 | Branch | Purpose | Push / Merge Policy |
 | --- | --- | --- |
 | `main` | Production release line (triggers `.eas/workflows/deploy.yml` on push) | Only merge after `typecheck`, `lint`, `expo-doctor`, and `expo export --platform ios` pass cleanly. |
-| `chore/sdk-58-updates` | SDK 58 package updates (`expo` `58.1.2`, `react-native` `0.88.2`, `react-native-screens` `4.31.0`, `expo-router` `58.0.35`, `@expo/ui` `58.1.1`, `expo-status-bar` `58.0.6` + plugin) verified `20/20` on `expo-doctor` | Isolated off `main` so Build `#10`'s native fingerprint (`e75abaff`) stays OTA-compatible during Apple Review; merge right before cutting Build `#11`. |
+| `feat/v1.1-build11` | Complete `v1.1.0` (Build `#11`) release candidate: renamed app `NearMatch`, bespoke 1024×1024 terracotta/ivory icon + espresso splash, `supportsTablet: false`, minimal iOS back buttons, Forgot Password reset flow, `delete-account` hard-delete Edge Function, `aria-checked` on age-gate checkbox, and all 6 SDK 58 updates | Verified `20/20` on `expo-doctor`, `0` TS/ESLint errors, clean iOS export, and live UI smoke test; awaiting owner approval to merge to `main` and trigger Build `#11`. |
+| `chore/sdk-58-updates` | SDK 58 package updates (`expo` `58.1.2`, `react-native` `0.88.2`, `react-native-screens` `4.31.0`, `expo-router` `58.0.35`, `@expo/ui` `58.1.1`, `expo-status-bar` `58.0.6` + plugin) verified `20/20` on `expo-doctor` | Included in `feat/v1.1-build11`. |
 | `feat/age-consent-and-docs` | First-screen 18+ acknowledgement & consent gate, recognized-Premium indicator, and full engineering `README.md` / `handoff.md` sync | Merged into `main`. |
 | `feature/storekit-subscriptions` | StoreKit / RevenueCat (`react-native-purchases` `12.1.0`) IAP integration for Premium | Keep isolated from `main` until subscription products & prices are created in App Store Connect group `22678445` and receipt webhooks are live. |
 
@@ -248,7 +250,7 @@ npx expo export --platform ios                           # Clean Hermes bundle e
 | `#1` | `1.0.0 (1)` | Nov 21 / Nov 27, 2026 | Finished | Initial upload (`47141302`). |
 | `#4` | `1.0.0 (4)` | Nov 28, 2026 | Finished | Uploaded (`af895bc1`). |
 | `#7` | `1.0.0 (7)` | Dec 2, 2026 | Finished | Uploaded (`4ff09107`); superseded before submission. |
-| `#10` | `1.0.0 (10)` | Dec 8–11, 2026 | **Finished** | Initially submitted Dec 8 (`06424d7c-7d61-4650-b32f-4a1eb7cfaa44`); Apple requested Guideline 2.1 Info Needed (Dec 8, 9:24 PM IST). **Resubmitted Dec 11, 2026 at 2:58 AM IST (`Waiting for Review`)** with physical iPhone walkthrough (`nearmatch_review_walkthrough.mp4`), complete 7-point reply + saved App Review Notes, live `/paywall` OTA fix (`46620d79`), and fresh `app.review@nearmatch.in` state. |
+| `#10` | `1.0.0 (10)` | Dec 8–11, 2026 | **Finished** | **APPROVED & `Ready for Distribution` (Dec 11, 2026, 4:16 AM IST)** — Submission `06424d7c-7d61-4650-b32f-4a1eb7cfaa44` (`Review Completed` / `Approved`). Cleared Dec 8 Guideline 2.1 Info Needed with physical iPhone walkthrough (`nearmatch_review_walkthrough.mp4`), 7-point reply + saved App Review Notes, and live `/paywall` OTA fix (`fe4ec9c9`). |
 
 > **Review Test Accounts (Keep Untouched Until v1.0 Approval):** `app.review@nearmatch.in` (`Aaranya`) and the `10` active Bengaluru `demo.*` profiles on `gsogrvpstliezlurjsvf`.
 
@@ -260,8 +262,9 @@ Every change made to NearMatch is recorded here by date and branch so local and 
 
 | Date (IST) | Branch | Changes Made | Still Pending / Blocked |
 | --- | --- | --- | --- |
-| **2026-12-11** | `chore/sdk-58-updates` | Applied all 6 Expo SDK 58 package updates via `expo install --fix` (`expo@~58.1.2`, `react-native@0.88.2`, `react-native-screens@~4.31.0`, `expo-router@~58.0.35`, `@expo/ui@~58.1.1`, `expo-status-bar@~58.0.6` + `expo-status-bar` plugin). Verified `20/20` on `expo-doctor`, `0` TS/ESLint errors, valid `deploy.yml`, and clean iOS Hermes bundle export. | Merge into `main` right before cutting Build `#11` (kept off `main` while Build `#10` is `Waiting for Review` so Build `#10`'s OTA runtime fingerprint stays intact). |
-| **2026-12-11** | `main` | Published `/paywall` iOS `formSheet` fix OTA (`46620d79`, update `01a2610f`) live to `production`; disabled Supabase Auth **Confirm email** temporarily (preventing 2/hr built-in SMTP rate-limit errors during review); reset `app.review@nearmatch.in` test swipes/blocks/reports; saved 7-point Guideline 2.1 **App Review Notes**, attached physical iPhone recording (`nearmatch_review_walkthrough.mp4`, ID `69fdd8cb`), sent reply (`2:56 AM IST`), and **resubmitted `1.0.0 (10)` → `Waiting for Review` (`2:58 AM IST`, 0 errors)**. | 1. Await Apple App Review outcome for Build `#10` (keep `app.review@nearmatch.in` and `demo.*` profiles untouched until approval).<br>2. Post-approval before public scale: configure Custom SMTP (e.g., Resend) in Supabase Auth and re-enable **Confirm email**; drop empty `public."SQL Editor"` table.<br>3. v1.1 / Build `#11`: add subscription products inside App Store Connect group `22678445` + wire `feature/storekit-subscriptions`, rename `NearMatch.Rebuild` → `NearMatch`, set `supportsTablet: false`, add Forgot Password, upgrade `delete_my_profile` to hard-delete `auth.users`, and add moderation UI + ID verification (Didit/Persona). |
+| **2026-12-11** | `feat/v1.1-build11` | Built and verified the complete `v1.1.0` release candidate on top of `chore/sdk-58-updates` + `main`: renamed app `"NearMatch.Rebuild"` → `"NearMatch"`, bumped version `1.0.0` → `1.1.0`, installed bespoke `1024×1024` opaque PNG NearMatch dual-heart app icon (`assets/images/icon.png`, `android-icon-foreground.png`, `favicon.png`), updated Android adaptive background & splash screen to `#241611` + `heart-mark.png`, set `ios.supportsTablet: false`, added `headerBackButtonDisplayMode: 'minimal'`, added inline **Forgot password?** reset flow (`src/app/sign-in.tsx`, `src/store/auth.tsx`), added `aria-checked` on `/age-gate` consent checkbox, and created `supabase/functions/delete-account/index.ts` (wired with graceful fallback in `src/services/supabase-service.ts`). Verified live `u.expo.dev` production OTA manifest includes `welcome-bg.jpg` (`ea0698eef109b16efe1ffcb4ec597cb7`); passed all 6 local verification gates (`0` TS errors, `0` ESLint errors/warnings, `expo install --check` up to date, `20/20` `expo-doctor`, valid `deploy.yml`, clean iOS Hermes export with `welcome-bg.jpg` embedded) and live UI smoke test on `http://localhost:8081` (`0` console/network errors across `/welcome`, `/sign-in` Forgot Password, Discover, `/profile/p1`, `/likes`, `/messages`, `/settings`, `/paywall`). | 1. **Awaiting owner approval to ship v1.1:** Merge `feat/v1.1-build11` → `main`, rename App Store Connect listing to `NearMatch` (if available), and trigger EAS Build `#11` (`1.1.0`) so the new icon, name, and embedded sunset Welcome screen ship on Launch #1.<br>2. **Live Supabase actions (awaiting approval):** Deploy `supabase/functions/delete-account`, configure Custom SMTP (e.g., Resend) + re-enable **Confirm email**, and drop empty `public."SQL Editor"` table.<br>3. **Monetization & KYC (awaiting owner specs):** Create subscription tiers/INR prices inside App Store Connect group `22678445` + wire RevenueCat (`feature/storekit-subscriptions`), choose Didit vs. Persona for ID verification, and build moderator queue UI. |
+| **2026-12-11** | `main` | **v1.0 APPROVED BY APPLE (`Ready for Distribution`, 4:16 AM IST)!** Submission `06424d7c-7d61-4650-b32f-4a1eb7cfaa44` (`iOS App 1.0`, Build `10` / `1.0.0`) completed review with `Approved` status. Also restored `is_discoverable = true` on `app.review@nearmatch.in` and verified live RLS + `6/6` demo feed. | Superseded by `feat/v1.1-build11` next steps above. |
+| **2026-12-11** | `chore/sdk-58-updates` | Applied all 6 Expo SDK 58 package updates via `expo install --fix` (`expo@~58.1.2`, `react-native@0.88.2`, `react-native-screens@~4.31.0`, `expo-router@~58.0.35`, `@expo/ui@~58.1.1`, `expo-status-bar@~58.0.6` + `expo-status-bar` plugin). Verified `20/20` on `expo-doctor`, `0` TS/ESLint errors, valid `deploy.yml`, and clean iOS Hermes bundle export. | Merged into `feat/v1.1-build11`. |
 | **2026-12-10** | `main` | Fixed blank iOS `formSheet` modal on `/paywall` ([`src/app/paywall.tsx`](src/app/paywall.tsx), [`src/app/_layout.tsx`](src/app/_layout.tsx)) by rendering `ScrollView` directly without a collapsing `flex: 1` wrapper and using `sheetAllowedDetents: [0.55, 1]`. | Completed Dec 11 (OTA published & resubmitted). |
 | **2026-12-09** | `main` | Replaced flat Welcome gradient with an optimized `205 KB` (`756 × 1344`) full-bleed sunset beach background ([`assets/images/welcome-bg.jpg`](assets/images/welcome-bg.jpg)) in [`src/app/welcome.tsx`](src/app/welcome.tsx) using `expo-image` (`cachePolicy="memory-disk"`, `priority="high"`), full-height contrast scrim, and removed ambient floating-orb GPU layers for smoother performance. | Same launch items below (Guideline 2.1 retake recording + Premium products in group `22678445` + Build `#11` items). |
 | **2026-12-09** | `feat/age-consent-and-docs` → `main` | Upgraded `/age-gate` into first-screen **18+ Acknowledgement & Consent** mask (DOB + mandatory consent checkbox + Terms/Privacy links); wired **Withdraw consent** and **Delete account** to clear local consent (`reset({ clearConsent: true })`) and return to `/age-gate`; added server-entitlement-only `👑 NearMatch Premium active` membership row in Settings; replaced boilerplate `README.md` with full architecture/flow diagrams and changelog; embedded permanent repo/README sync rule in `AGENTS.md`; updated `docs/handoff.md`. | 1. Submit Build `#10` physical iPhone screen recording + 7-point reply to clear Apple Guideline 2.1 (`06424d7c`).<br>2. Create subscription products & prices inside App Store Connect group `22678445` (`NearMatch Premium`) and wire RevenueCat on `feature/storekit-subscriptions`.<br>3. v1.1 items: rename `NearMatch.Rebuild` → `NearMatch`, set `supportsTablet: false`, add Forgot Password flow, drop stray `public."SQL Editor"` table, re-enable Confirm email post-review, and add moderation UI + ID verification (Didit/Persona). |

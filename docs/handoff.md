@@ -8,12 +8,18 @@ If you change something listed here, update this file in the same commit.
 
 ## Latest Update (11 December 2026)
 
+- **`v1.1.0` Release Candidate Ready & Verified (`feat/v1.1-build11`):**
+  - Renamed app from `NearMatch.Rebuild` → `NearMatch` and bumped `version` to `1.1.0` in `app.json`; set `ios.supportsTablet: false`; updated splash screen to `#241611` + `heart-mark.png`; updated Android adaptive icon to `#241611` background.
+  - Replaced default Expo blue icon with bespoke opaque `1024×1024` PNG NearMatch dual-heart icon (`assets/images/icon.png`, `assets/images/android-icon-foreground.png`, `48×48` `assets/images/favicon.png`; verified `hasAlpha: no`).
+  - Added `headerBackButtonDisplayMode: 'minimal'` in `src/app/_layout.tsx` (removes `< (tabs)` / `< welcome` iOS back labels).
+  - Added inline **Forgot password?** flow (`src/app/sign-in.tsx`, `src/store/auth.tsx` → `resetPasswordForEmail`) and `aria-checked={consented}` on `/age-gate` consent checkbox.
+  - Added `supabase/functions/delete-account/index.ts` (calls `delete_my_profile()`, purges `profile-photos/<uid>/*`, hard-deletes `auth.users` row via service-role Admin API) and wired `deleteMyProfile()` in `src/services/supabase-service.ts` to call it with graceful fallback to `delete_my_profile()`.
+  - **Verification results on `feat/v1.1-build11`:** `npm run typecheck` (`0` errors), `./node_modules/.bin/eslint src/` (`0` errors, `0` warnings), `bunx expo install --check` (`Dependencies are up to date`), `bunx expo-doctor` (`20/20 checks passed`), `bunx eas-cli workflow:validate .eas/workflows/deploy.yml` (valid), `npx expo export --platform ios` (clean `5MB` Hermes bundle with `assets/images/welcome-bg.jpg` embedded), and live UI smoke test on `http://localhost:8081` (`0` console/network errors across `/welcome`, `/sign-in` Forgot Password, Discover, `/profile/p1`, `/likes`, `/messages`, `/settings`, and `/paywall`).
+  - **Live `production` OTA check (`u.expo.dev`):** Confirmed `createdAt: 2026-12-10T22:39:49.340Z` for Build `#10` runtime `e75abaff8ff8da3638ac9250b7fc2c4c68923774` DOES include `welcome-bg.jpg` (`key: ea0698eef109b16efe1ffcb4ec597cb7`, `image/jpeg`). Build `#10` shows the old embedded floating-hearts screen on Launch #1 because `EXUpdatesLaunchWaitMs: 0`; a force-quit + reopen after ~10–15s on Wi-Fi loads the OTA, and Build `#11` will bake the sunset Welcome background directly into the binary from Launch #1.
 - **App Store Review Status (`NearMatch.Rebuild`, App ID `6840116941`, Build `10` / `1.0.0`):**
-  - Initially submitted **Dec 8, 2026 at 10:02 AM IST** (Submission ID `06424d7c-7d61-4650-b32f-4a1eb7cfaa44`); Apple replied **Dec 8 at 9:24 PM IST** with `Guideline 2.1 - Information Needed - New App Submission`.
-  - **Resolved & Resubmitted on Dec 11, 2026 at 2:58 AM IST:**
-    - Saved all 7 Guideline 2.1 points in **App Review Information → Notes** (`2,661` chars, HTTP `200`, `0` errors).
-    - Sent complete 7-point reply in **App Review Messages** (`2:56 AM IST`, HTTP `201`) with physical iPhone walkthrough attached (`nearmatch_review_walkthrough.mp4`, ID `69fdd8cb-4265-4ac5-ae2e-8bb6b7797797`, HTTP `200`).
-    - Clicked **Update Review → Resubmit to App Review** (`0` validation errors). Live status is now **`Waiting for Review`**.
+  - **APPROVED & `Ready for Distribution` on Dec 11, 2026 at 4:16 AM IST!**
+  - Submission `06424d7c-7d61-4650-b32f-4a1eb7cfaa44` (`Review Completed` / `Approved`) cleared the Dec 8 Guideline 2.1 Info Needed request after submitting our 7-point reply (`2:56 AM IST`, HTTP `201`), saved App Review Notes (`2,661` chars), and physical iPhone walkthrough (`nearmatch_review_walkthrough.mp4`, ID `69fdd8cb-4265-4ac5-ae2e-8bb6b7797797`).
+  - Release mode is **`Automatically release this version`** (India App Store).
 - **Live OTA & Supabase Review Prep (11 Dec 2026):**
   - Published `/paywall` iOS `formSheet` fix live to `production` via EAS Update (`Group: 46620d79-cc0d-4acf-acd9-eaa9b305b037`, `iOS Update ID: 01a2610f-a4d9-76d9-b6a9-9e2f3766e7c2`, runtime `e75abaff`).
   - Turned **Confirm email** OFF in Supabase Auth (`gsogrvpstliezlurjsvf/auth/providers`) to avoid the 2 emails/hr built-in SMTP cap during App Review (reconnect Custom SMTP like Resend and re-enable Confirm email after v1.0 approval).
