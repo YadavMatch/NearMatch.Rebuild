@@ -60,7 +60,8 @@
           "enableRemoteNotifications": true
         }
       ],
-      "./plugins/disable-sandboxing.js"
+      "./plugins/disable-sandboxing.js",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

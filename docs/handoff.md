@@ -17,7 +17,8 @@ If you change something listed here, update this file in the same commit.
 - **Live OTA & Supabase Review Prep (11 Dec 2026):**
   - Published `/paywall` iOS `formSheet` fix live to `production` via EAS Update (`Group: 46620d79-cc0d-4acf-acd9-eaa9b305b037`, `iOS Update ID: 01a2610f-a4d9-76d9-b6a9-9e2f3766e7c2`, runtime `e75abaff`).
   - Turned **Confirm email** OFF in Supabase Auth (`gsogrvpstliezlurjsvf/auth/providers`) to avoid the 2 emails/hr built-in SMTP cap during App Review (reconnect Custom SMTP like Resend and re-enable Confirm email after v1.0 approval).
-  - Reset `app.review@nearmatch.in`'s test swipes/blocks/reports/matches cleanly so daily likes and Discover feed are fresh for Apple Review.
+  - Reset `app.review@nearmatch.in`'s test swipes/blocks/reports/matches cleanly and restored `is_discoverable = true` (all `6/6` active Bengaluru `demo.*` profiles verified live in `discover_feed`).
+  - Staged & verified all 6 Expo SDK 58 package updates (`expo@~58.1.2`, `react-native@0.88.2`, `react-native-screens@~4.31.0`, `expo-router@~58.0.35`, `@expo/ui@~58.1.1`, `expo-status-bar@~58.0.6` + plugin) on branch `chore/sdk-58-updates` (`20/20` `expo-doctor`, `0` TS/ESLint errors, clean iOS export) — kept off `main` until Build `#10` clears review so Build `#10`'s native fingerprint (`e75abaff`) stays OTA-compatible.
 - **App Store Connect Subscriptions Check (9 Dec 2026):**
   - Subscription Group **`NearMatch Premium`** (`ID: 22678445`, status `Prepare for Submission`) exists, with **`0` Auto-Renewable Subscriptions** and **`0` In-App Purchases** configured yet (no product IDs or prices created yet). Do not expose purchase buttons in production until products are created inside group `22678445` and wired via StoreKit/RevenueCat (Guideline 3.1.1).
 - **Code & Documentation Updates (`main` / `feat/age-consent-and-docs`):**
