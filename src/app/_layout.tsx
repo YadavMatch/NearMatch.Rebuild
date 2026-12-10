@@ -163,7 +163,7 @@ export default function RootLayout() {
                 presentation: 'formSheet',
                 title: '',
                 headerShown: false,
-                sheetAllowedDetents: [0.65],
+                sheetAllowedDetents: [0.55, 1],
                 sheetGrabberVisible: true,
               }}
             />
