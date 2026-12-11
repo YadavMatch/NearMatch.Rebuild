@@ -8,6 +8,15 @@ If you change something listed here, update this file in the same commit.
 
 ## Latest Update (11 December 2026)
 
+- **End-to-End Audit, Supabase Hardening & Apple `90101` Fix (11 Dec 2026, 6:15 AM IST):**
+  - **Live Supabase (`gsogrvpstliezlurjsvf`):**
+    - Deployed `delete-account` Edge Function live (`HTTP 201`, `ACTIVE`, `version: 1`, `verify_jwt: true`, `https://gsogrvpstliezlurjsvf.supabase.co/functions/v1/delete-account`).
+    - Confirmed `public."SQL Editor"` no longer exists (`42P01`), **12/12 `public` tables have RLS enabled (`rowsecurity = true`)**, Security & Performance Advisors report **`0` Errors** (minor warnings: `public.is_blocked` executable by `anon`/`public`, duplicate index on `public.matches`), and `app.review@nearmatch.in` + `6` Bengaluru `demo.*` profiles are `is_discoverable = true` with `0` swipes/blocks.
+    - Auth: `Custom SMTP = OFF`, `Confirm email = OFF`, `Allow new users to sign up = ON` (keep `Confirm email = OFF` until Custom SMTP is configured).
+  - **App Store Connect (`6840116941`, Version `1.1.0` Draft Saved):**
+    - Created iOS Version `1.1.0` (`Prepare for Submission`) with saved release notes and verified App Review info (`app.review@nearmatch.in`).
+    - **PERMANENT RULE (`Apple Error 90101` / QA1623):** Build `#12` failed App Store Connect processing because `supportsTablet: false` dropped iPad support after `1.0.0 (10)` shipped with `supportsTablet: true`. **Never set `ios.supportsTablet: false` on `com.nearmatch.rebuild`.** Restored `ios.supportsTablet: true` in `app.json` for **Build `#13`**.
+    - **App Store Display Name (`HTTP 409`):** `NearMatch` is already owned by another app record in the owner's own Apple Developer account; reverted field to `NearMatch.Rebuild` pending owner decision (free up the old app's name or pick an alternate App Store title).
 - **`v1.1.0` (Build `#12`) BUILT & UPLOADED TO APP STORE CONNECT (`main`, 11 Dec 2026, 5:59 AM IST):**
   - Fast-forward merged `feat/v1.1-build11` → `main` (`89cfa15`) and pushed to GitHub.
   - **Root cause found for GitHub-triggered `deploy.yml` native build failures (`f3be9cdf`, `b1937a04`):** Expo account `nearmatch.in2010` has **Credentials Protection** enabled, which blocks the GitHub App robot actor from reading iOS signing credentials (`Entity Not Authorized: Reading this credential requires the Release Manager role or higher`). Native iOS builds must therefore be run via authenticated Owner CLI (`bunx eas-cli build --platform ios --profile production --auto-submit`), while subsequent JS/asset pushes to `main` match the existing build's fingerprint and publish OTAs cleanly via `deploy.yml`.
