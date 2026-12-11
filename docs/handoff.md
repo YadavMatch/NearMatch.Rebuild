@@ -8,6 +8,10 @@ If you change something listed here, update this file in the same commit.
 
 ## Latest Update (11 December 2026)
 
+- **Push Automation (`0018`), `NearMatch-Admin` Portal & Build `#14` Attached (11 Dec 2026, 8:00 AM IST):**
+  - **Live Supabase (`gsogrvpstliezlurjsvf`):** Applied `0017` (`app_config`, `app_config_history`, `subscription_events`, `system_events`, `security_audits`, `admin_security_inventory()`, revoked `anon` execute on `public.is_blocked`) and `0018_push_campaigns.sql` (`1` active 4×/day IST campaign + `24` witty Hinglish/English jokey templates + `push_deliveries` + `push_marketing_opt_in`); deployed `push-dispatcher` Edge Function live (`ACTIVE`, `v1`, `verify_jwt: true`).
+  - **App Store Connect (`6840116941`):** Build `1.1.0 (14)` passed processing (`Ready to Submit`), attached & saved cleanly on Version `1.1.0` (`0` validation errors, exact couple icon verified). Unreleased placeholder `6825091315` (`in.nearmatch.avnish`, `1.0 Prepare for Submission`) currently holds the name `NearMatch`; App Store Connect session expired right before renaming it & submitting — sign in once in the built-in browser pane to finish v1.1.0 submission.
+  - **Standalone `NearMatch-Admin` (`/Users/nearmattch/Desktop/NearMatch-Admin`):** Built Next.js 15 Owner Command Portal (`getsupport@nearmatch.in`) with 30s rotating TOTP + one-time QR lock, high-tech motion & live IST telemetry, Errors & Warnings Console, live Super Security Agent, Zomato-style Push Campaigns Studio, and interactive 3D/constellation Director Portfolio (`/director`).
 - **End-to-End Audit, Supabase Hardening & Apple `90101` Fix (11 Dec 2026, 6:15 AM IST):**
   - **Live Supabase (`gsogrvpstliezlurjsvf`):**
     - Deployed `delete-account` Edge Function live (`HTTP 201`, `ACTIVE`, `version: 1`, `verify_jwt: true`, `https://gsogrvpstliezlurjsvf.supabase.co/functions/v1/delete-account`).
