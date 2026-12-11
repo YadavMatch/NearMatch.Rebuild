@@ -8,7 +8,10 @@ If you change something listed here, update this file in the same commit.
 
 ## Latest Update (11 December 2026)
 
-- **`v1.1.0` Release Candidate Ready & Verified (`feat/v1.1-build11`):**
+- **`v1.1.0` (Build `#12`) BUILT & UPLOADED TO APP STORE CONNECT (`main`, 11 Dec 2026, 5:59 AM IST):**
+  - Fast-forward merged `feat/v1.1-build11` → `main` (`89cfa15`) and pushed to GitHub.
+  - **Root cause found for GitHub-triggered `deploy.yml` native build failures (`f3be9cdf`, `b1937a04`):** Expo account `nearmatch.in2010` has **Credentials Protection** enabled, which blocks the GitHub App robot actor from reading iOS signing credentials (`Entity Not Authorized: Reading this credential requires the Release Manager role or higher`). Native iOS builds must therefore be run via authenticated Owner CLI (`bunx eas-cli build --platform ios --profile production --auto-submit`), while subsequent JS/asset pushes to `main` match the existing build's fingerprint and publish OTAs cleanly via `deploy.yml`.
+  - **Build `#12` (`5720e9fe-f49b-4b1b-be62-4f45fb5217fd`) & Auto-Submit (`2762fae5-c298-4123-b93b-9d5499b07e78`) both `finished` cleanly:** `Version 1.1.0`, `Build number 12`, runtime fingerprint `9bc6e319896f62d155b0ee35d0bfd1215b64d928`, uploaded to `ASC App ID 6840116941` (`5:59:26 AM IST`). Ready to attach to a new `1.1.0` release in App Store Connect (and test immediately on TestFlight once Apple finishes processing).
   - Renamed app from `NearMatch.Rebuild` → `NearMatch` and bumped `version` to `1.1.0` in `app.json`; set `ios.supportsTablet: false`; updated splash screen to `#241611` + `heart-mark.png`; updated Android adaptive icon to `#241611` background.
   - Replaced default Expo blue icon with owner's exact uploaded custom artwork formatted as an opaque `1024×1024` PNG (`assets/images/icon.png`, `assets/images/android-icon-foreground.png`, `48×48` `assets/images/favicon.png`; verified `hasAlpha: no`).
   - Added `headerBackButtonDisplayMode: 'minimal'` in `src/app/_layout.tsx` (removes `< (tabs)` / `< welcome` iOS back labels).
