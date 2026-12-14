@@ -18,7 +18,7 @@ import { useDecisions } from '@/store/decisions';
 export default function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { reset, showWelcomeAgain } = useDecisions();
+  const { state, reset, showWelcomeAgain } = useDecisions();
   const { user, enabled: authEnabled, signOut } = useAuth();
   const [deleting, setDeleting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -43,9 +43,8 @@ export default function SettingsScreen() {
                   await withdrawConsent();
                   await signOut();
                 }
-                await reset();
-                await showWelcomeAgain();
-                router.replace('/welcome');
+                await reset({ clearConsent: true });
+                router.replace('/age-gate');
               } catch (e: unknown) {
                 Alert.alert(
                   'Could not withdraw consent',
@@ -83,9 +82,8 @@ export default function SettingsScreen() {
                   await deleteMyProfile();
                   await signOut();
                 }
-                await reset();
-                await showWelcomeAgain();
-                router.replace('/welcome');
+                await reset({ clearConsent: true });
+                router.replace('/age-gate');
               } catch (e: unknown) {
                 Alert.alert(
                   'Could not delete account',
@@ -130,6 +128,17 @@ export default function SettingsScreen() {
                   last
                 />
               )}
+            </SettingsSection>
+          ) : null}
+
+          {user && state.premium ? (
+            <SettingsSection title="MEMBERSHIP">
+              <SettingsRow
+                emoji="👑"
+                label="NearMatch Premium active"
+                onPress={() => router.push('/(tabs)/premium')}
+                last
+              />
             </SettingsSection>
           ) : null}
 

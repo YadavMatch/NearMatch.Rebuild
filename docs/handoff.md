@@ -1,10 +1,61 @@
-# Handoff — 8 December 2026 (updated from 27 November 2026)
+# Handoff — 11 December 2026 (updated from 9 December 2026)
 
 Written for whoever picks this up next, agent or human. It records where
 things actually stand, what is unproven, and the traps that cost time to
 find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
+
+## Latest Update (14 December 2026)
+
+- **iOS `1.1.0` (Build `#14`) SUBMITTED TO APPLE APP REVIEW & CLAIMED EXACT NAME `NearMatch` (14 Dec 2026, 11:23 AM IST):**
+  - Renamed unused placeholder app `6825091315` (`in.nearmatch.avnish`) from `NearMatch` → `NearMatch Legacy Archive` (`HTTP 200`, non-destructive).
+  - Renamed live app `6840116941` (`com.nearmatch.rebuild`) from `NearMatch.Rebuild` → **`NearMatch`** (`HTTP 200`, `0` errors).
+  - Submitted **iOS Version `1.1.0` (Build `#14`)** to Apple App Review — Submission ID **`1382f5d1-ac82-4aa7-ab0c-f489c1b58261`** (`HTTP 200`, `0` validation errors, status: **`Waiting for Review`**).
+  - Verified App Store Connect **Business → Paid Apps Agreement: `Active`** (through `22 Jul 2027`), **IndusInd Bank Ltd (`9962`, `INR`/`USD`, `Active`)**, **W-8BEN Tax Forms (`Active`)**, and **DSA (`Active`)** — 100% cleared to create INR subscription tiers inside `NearMatch Premium` (`22678445`).
+  - **NearMatch Admin & Director Portfolio** deployed live 24/7 on Vercel (`https://nearmatch-admin.vercel.app` & `/director`, both verified `HTTP 200`).
+- **Push Automation (`0018`), `NearMatch-Admin` Portal & Build `#14` Attached (11 Dec 2026, 8:00 AM IST):**
+  - **Live Supabase (`gsogrvpstliezlurjsvf`):** Applied `0017` (`app_config`, `app_config_history`, `subscription_events`, `system_events`, `security_audits`, `admin_security_inventory()`, revoked `anon` execute on `public.is_blocked`) and `0018_push_campaigns.sql` (`1` active 4×/day IST campaign + `24` witty Hinglish/English jokey templates + `push_deliveries` + `push_marketing_opt_in`); deployed `push-dispatcher` Edge Function live (`ACTIVE`, `v1`, `verify_jwt: true`).
+  - **App Store Connect (`6840116941`):** Build `1.1.0 (14)` passed processing (`Ready to Submit`), attached & saved cleanly on Version `1.1.0` (`0` validation errors, exact couple icon verified). Unreleased placeholder `6825091315` (`in.nearmatch.avnish`, `1.0 Prepare for Submission`) currently holds the name `NearMatch`; App Store Connect session expired right before renaming it & submitting — sign in once in the built-in browser pane to finish v1.1.0 submission.
+  - **Standalone `NearMatch-Admin` (`/Users/nearmattch/Desktop/NearMatch-Admin`):** Built Next.js 15 Owner Command Portal (`getsupport@nearmatch.in`) with 30s rotating TOTP + one-time QR lock, high-tech motion & live IST telemetry, Errors & Warnings Console, live Super Security Agent, Zomato-style Push Campaigns Studio, and interactive 3D/constellation Director Portfolio (`/director`).
+- **End-to-End Audit, Supabase Hardening & Apple `90101` Fix (11 Dec 2026, 6:15 AM IST):**
+  - **Live Supabase (`gsogrvpstliezlurjsvf`):**
+    - Deployed `delete-account` Edge Function live (`HTTP 201`, `ACTIVE`, `version: 1`, `verify_jwt: true`, `https://gsogrvpstliezlurjsvf.supabase.co/functions/v1/delete-account`).
+    - Confirmed `public."SQL Editor"` no longer exists (`42P01`), **12/12 `public` tables have RLS enabled (`rowsecurity = true`)**, Security & Performance Advisors report **`0` Errors** (minor warnings: `public.is_blocked` executable by `anon`/`public`, duplicate index on `public.matches`), and `app.review@nearmatch.in` + `6` Bengaluru `demo.*` profiles are `is_discoverable = true` with `0` swipes/blocks.
+    - Auth: `Custom SMTP = OFF`, `Confirm email = OFF`, `Allow new users to sign up = ON` (keep `Confirm email = OFF` until Custom SMTP is configured).
+  - **App Store Connect (`6840116941`, Version `1.1.0` Draft Saved):**
+    - Created iOS Version `1.1.0` (`Prepare for Submission`) with saved release notes and verified App Review info (`app.review@nearmatch.in`).
+    - **PERMANENT RULE (`Apple Error 90101` / QA1623):** Build `#12` failed App Store Connect processing because `supportsTablet: false` dropped iPad support after `1.0.0 (10)` shipped with `supportsTablet: true`. **Never set `ios.supportsTablet: false` on `com.nearmatch.rebuild`.** Restored `ios.supportsTablet: true` in `app.json` and shipped **Build `#14` (`1.1.0 (14)`)** (`34b0dc74-ac81-4d4b-b661-d11ae71c604d`, runtime `4b52cd05`) + auto-submit (`dcf8ae38-9c62-4f01-a25b-3b75376debc0`) — both **`finished`** cleanly at `6:25:34 AM IST`.
+    - **App Store Display Name (`HTTP 409`):** `NearMatch` is already owned by another app record in the owner's own Apple Developer account; reverted field to `NearMatch.Rebuild` pending owner decision (free up the old app's name or pick an alternate App Store title).
+- **`v1.1.0` (Build `#12`) BUILT & UPLOADED TO APP STORE CONNECT (`main`, 11 Dec 2026, 5:59 AM IST):**
+  - Fast-forward merged `feat/v1.1-build11` → `main` (`89cfa15`) and pushed to GitHub.
+  - **Root cause found for GitHub-triggered `deploy.yml` native build failures (`f3be9cdf`, `b1937a04`):** Expo account `nearmatch.in2010` has **Credentials Protection** enabled, which blocks the GitHub App robot actor from reading iOS signing credentials (`Entity Not Authorized: Reading this credential requires the Release Manager role or higher`). Native iOS builds must therefore be run via authenticated Owner CLI (`bunx eas-cli build --platform ios --profile production --auto-submit`), while subsequent JS/asset pushes to `main` match the existing build's fingerprint and publish OTAs cleanly via `deploy.yml`.
+  - **Build `#12` (`5720e9fe-f49b-4b1b-be62-4f45fb5217fd`) & Auto-Submit (`2762fae5-c298-4123-b93b-9d5499b07e78`) both `finished` cleanly:** `Version 1.1.0`, `Build number 12`, runtime fingerprint `9bc6e319896f62d155b0ee35d0bfd1215b64d928`, uploaded to `ASC App ID 6840116941` (`5:59:26 AM IST`). Ready to attach to a new `1.1.0` release in App Store Connect (and test immediately on TestFlight once Apple finishes processing).
+  - Renamed app from `NearMatch.Rebuild` → `NearMatch` and bumped `version` to `1.1.0` in `app.json`; set `ios.supportsTablet: false`; updated splash screen to `#241611` + `heart-mark.png`; updated Android adaptive icon to `#241611` background.
+  - Replaced default Expo blue icon with owner's exact uploaded custom artwork formatted as an opaque `1024×1024` PNG (`assets/images/icon.png`, `assets/images/android-icon-foreground.png`, `48×48` `assets/images/favicon.png`; verified `hasAlpha: no`).
+  - Added `headerBackButtonDisplayMode: 'minimal'` in `src/app/_layout.tsx` (removes `< (tabs)` / `< welcome` iOS back labels).
+  - Added inline **Forgot password?** flow (`src/app/sign-in.tsx`, `src/store/auth.tsx` → `resetPasswordForEmail`) and `aria-checked={consented}` on `/age-gate` consent checkbox.
+  - Added `supabase/functions/delete-account/index.ts` (calls `delete_my_profile()`, purges `profile-photos/<uid>/*`, hard-deletes `auth.users` row via service-role Admin API) and wired `deleteMyProfile()` in `src/services/supabase-service.ts` to call it with graceful fallback to `delete_my_profile()`.
+  - **Verification results on `feat/v1.1-build11`:** `npm run typecheck` (`0` errors), `./node_modules/.bin/eslint src/` (`0` errors, `0` warnings), `bunx expo install --check` (`Dependencies are up to date`), `bunx expo-doctor` (`20/20 checks passed`), `bunx eas-cli workflow:validate .eas/workflows/deploy.yml` (valid), `npx expo export --platform ios` (clean `5MB` Hermes bundle with `assets/images/welcome-bg.jpg` embedded), and live UI smoke test on `http://localhost:8081` (`0` console/network errors across `/welcome`, `/sign-in` Forgot Password, Discover, `/profile/p1`, `/likes`, `/messages`, `/settings`, and `/paywall`).
+  - **Live `production` OTA check (`u.expo.dev`):** Confirmed `createdAt: 2026-12-10T22:39:49.340Z` for Build `#10` runtime `e75abaff8ff8da3638ac9250b7fc2c4c68923774` DOES include `welcome-bg.jpg` (`key: ea0698eef109b16efe1ffcb4ec597cb7`, `image/jpeg`). Build `#10` shows the old embedded floating-hearts screen on Launch #1 because `EXUpdatesLaunchWaitMs: 0`; a force-quit + reopen after ~10–15s on Wi-Fi loads the OTA, and Build `#11` will bake the sunset Welcome background directly into the binary from Launch #1.
+- **App Store Review Status (`NearMatch.Rebuild`, App ID `6840116941`, Build `10` / `1.0.0`):**
+  - **APPROVED & `Ready for Distribution` on Dec 11, 2026 at 4:16 AM IST!**
+  - Submission `06424d7c-7d61-4650-b32f-4a1eb7cfaa44` (`Review Completed` / `Approved`) cleared the Dec 8 Guideline 2.1 Info Needed request after submitting our 7-point reply (`2:56 AM IST`, HTTP `201`), saved App Review Notes (`2,661` chars), and physical iPhone walkthrough (`nearmatch_review_walkthrough.mp4`, ID `69fdd8cb-4265-4ac5-ae2e-8bb6b7797797`).
+  - Release mode is **`Automatically release this version`** (India App Store).
+- **Live OTA & Supabase Review Prep (11 Dec 2026):**
+  - Published `/paywall` iOS `formSheet` fix live to `production` via EAS Update (`Group: 46620d79-cc0d-4acf-acd9-eaa9b305b037`, `iOS Update ID: 01a2610f-a4d9-76d9-b6a9-9e2f3766e7c2`, runtime `e75abaff`).
+  - Turned **Confirm email** OFF in Supabase Auth (`gsogrvpstliezlurjsvf/auth/providers`) to avoid the 2 emails/hr built-in SMTP cap during App Review (reconnect Custom SMTP like Resend and re-enable Confirm email after v1.0 approval).
+  - Reset `app.review@nearmatch.in`'s test swipes/blocks/reports/matches cleanly and restored `is_discoverable = true` (all `6/6` active Bengaluru `demo.*` profiles verified live in `discover_feed`).
+  - Staged & verified all 6 Expo SDK 58 package updates (`expo@~58.1.2`, `react-native@0.88.2`, `react-native-screens@~4.31.0`, `expo-router@~58.0.35`, `@expo/ui@~58.1.1`, `expo-status-bar@~58.0.6` + plugin) on branch `chore/sdk-58-updates` (`20/20` `expo-doctor`, `0` TS/ESLint errors, clean iOS export) — kept off `main` until Build `#10` clears review so Build `#10`'s native fingerprint (`e75abaff`) stays OTA-compatible.
+- **App Store Connect Subscriptions Check (9 Dec 2026):**
+  - Subscription Group **`NearMatch Premium`** (`ID: 22678445`, status `Prepare for Submission`) exists, with **`0` Auto-Renewable Subscriptions** and **`0` In-App Purchases** configured yet (no product IDs or prices created yet). Do not expose purchase buttons in production until products are created inside group `22678445` and wired via StoreKit/RevenueCat (Guideline 3.1.1).
+- **Code & Documentation Updates (`main` / `feat/age-consent-and-docs`):**
+  - Fixed blank iOS `formSheet` on `/paywall` (`src/app/paywall.tsx`, `src/app/_layout.tsx`) caught during Dec 10 iPhone TestFlight recording: removed the outer `flex: 1` wrapper around `ScrollView` and updated `sheetAllowedDetents` to `[0.55, 1]`.
+  - Replaced the flat Welcome screen gradient in `src/app/welcome.tsx` with a clean, optimized `205 KB` (`756 × 1344`) full-bleed sunset beach background (`assets/images/welcome-bg.jpg`) using `expo-image` (`cachePolicy="memory-disk"`, `priority="high"`) and a full-height contrast scrim; removed `WelcomeEffects` orb/heart animations from Welcome to reduce GPU overhead.
+  - Upgraded `src/app/age-gate.tsx` into a first-screen **18+ Acknowledgement & Consent** mask (DOB + mandatory consent checkbox + tappable Terms/Privacy links before Welcome → Sign Up/Log In).
+  - Updated `src/store/decisions.tsx` and `src/app/(tabs)/settings.tsx` so **Withdraw consent** and **Delete account** clear local 18+ consent (`reset({ clearConsent: true })`) and return to `/age-gate`; added a server-entitlement-only `👑 NearMatch Premium active` membership row in Settings for recognized Premium members (`state.premium === true`).
+  - Replaced boilerplate `README.md` with full system architecture, Mermaid onboarding/consent flow diagram, branch strategy, migration ledger, and release status.
+  - Preserved `react-native-purchases` (`12.1.0`) separately on `feature/storekit-subscriptions`.
 
 ---
 

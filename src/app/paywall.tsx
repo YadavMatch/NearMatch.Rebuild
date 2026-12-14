@@ -24,34 +24,35 @@ export default function PaywallScreen() {
   }, []);
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.emoji} allowFontScaling={false}>
-          💛
-        </Text>
+    <ScrollView
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic">
+      <Text style={styles.emoji} allowFontScaling={false}>
+        💛
+      </Text>
 
-        <ThemedText style={styles.title} accessibilityRole="header">
-          You&apos;re out of likes for today
-        </ThemedText>
+      <ThemedText style={styles.title} accessibilityRole="header">
+        You&apos;re out of likes for today
+      </ThemedText>
 
-        <ThemedText style={[styles.body, { color: theme.textSecondary }]}>
-          You get {FREE_DAILY_LIKES} likes a day so every match stays intentional. Yours come back
-          in {resetsIn}.
-        </ThemedText>
+      <ThemedText style={[styles.body, { color: theme.textSecondary }]}>
+        You get {FREE_DAILY_LIKES} likes a day so every match stays intentional. Yours come back in{' '}
+        {resetsIn}.
+      </ThemedText>
 
-        <View style={styles.actions}>
-          <PressableScale
-            onPress={() => router.back()}
-            accessibilityRole="button"
-            accessibilityLabel="Got it"
-            style={[styles.button, { backgroundColor: theme.accent }]}>
-            <ThemedText style={[styles.primaryLabel, { color: theme.onAccent }]}>
-              Got it
-            </ThemedText>
-          </PressableScale>
-        </View>
-      </ScrollView>
-    </View>
+      <View style={styles.actions}>
+        <PressableScale
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Got it"
+          style={[styles.button, { backgroundColor: theme.accent }]}>
+          <ThemedText style={[styles.primaryLabel, { color: theme.onAccent }]}>
+            Got it
+          </ThemedText>
+        </PressableScale>
+      </View>
+    </ScrollView>
   );
 }
 
@@ -75,9 +76,9 @@ function timeUntilMidnight(): string {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
   content: {
     padding: Spacing.four,
+    paddingTop: Spacing.five,
     gap: Spacing.three,
     alignItems: 'center',
   },

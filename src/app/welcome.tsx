@@ -8,9 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
-import { WelcomeEffects } from '@/components/welcome-effects';
 import { APP_NAME, APP_TAGLINE } from '@/constants/app';
-import { BRAND_GRADIENT, Fonts, LOGO_FONT, Radius, Spacing } from '@/constants/theme';
+import { Fonts, LOGO_FONT, Radius, Spacing } from '@/constants/theme';
 import { useDecisions } from '@/store/decisions';
 
 export default function WelcomeScreen() {
@@ -49,14 +48,33 @@ export default function WelcomeScreen() {
 
   return (
     <View style={styles.container}>
-      <LinearGradient
-        colors={BRAND_GRADIENT}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.6, y: 1 }}
+      <Image
+        source={require('@/assets/images/welcome-bg.jpg')}
         style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        contentPosition="center"
+        cachePolicy="memory-disk"
+        priority="high"
+        transition={150}
+        accessibilityIgnoresInvertColors
       />
 
-      <WelcomeEffects />
+      {/*
+        Full-height soft scrim keeps the status bar, wordmark, tagline, and
+        bottom action pills high-contrast across every screen ratio while
+        letting the sunset photograph breathe in the middle.
+      */}
+      <LinearGradient
+        colors={[
+          'rgba(20, 10, 7, 0.34)',
+          'rgba(20, 10, 7, 0.16)',
+          'rgba(20, 10, 7, 0.38)',
+          'rgba(20, 10, 7, 0.78)',
+        ]}
+        locations={[0, 0.35, 0.65, 1]}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
 
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.hero}>
@@ -79,17 +97,6 @@ export default function WelcomeScreen() {
             <ThemedText style={styles.tagline}>{APP_TAGLINE}</ThemedText>
           </Animated.View>
         </View>
-
-        {/*
-          A scrim under the buttons. The rising hearts pass behind this area,
-          and without it one drifting across a label reads as a rendering
-          glitch rather than as ambience.
-        */}
-        <LinearGradient
-          colors={['transparent', 'rgba(20, 10, 7, 0.45)']}
-          style={styles.actionsScrim}
-          pointerEvents="none"
-        />
 
         <Animated.View entering={entrance(460)} style={styles.actions}>
           <PressableScale
@@ -161,22 +168,21 @@ const styles = StyleSheet.create({
     lineHeight: 68,
     color: '#FFFFFF',
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.45)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 8,
   },
   tagline: {
     fontFamily: Fonts.rounded,
     fontWeight: '600',
     fontSize: 17,
     lineHeight: 24,
-    color: 'rgba(255, 255, 255, 0.85)',
+    color: 'rgba(255, 255, 255, 0.94)',
     textAlign: 'center',
     maxWidth: 300,
-  },
-  actionsScrim: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 320,
+    textShadowColor: 'rgba(0, 0, 0, 0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   actions: {
     gap: Spacing.two,
@@ -197,8 +203,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   secondaryButton: {
+    backgroundColor: 'rgba(20, 10, 7, 0.38)',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.6)',
+    borderColor: 'rgba(255, 255, 255, 0.72)',
   },
   secondaryLabel: {
     fontFamily: Fonts.rounded,

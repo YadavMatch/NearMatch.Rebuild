@@ -119,6 +119,7 @@ export default function RootLayout() {
               headerTintColor: theme.accent,
               headerStyle: { backgroundColor: theme.background },
               headerTitleStyle: { fontFamily: Fonts.rounded, fontWeight: '700' },
+              headerBackButtonDisplayMode: 'minimal',
               contentStyle: { backgroundColor: theme.background },
             }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -163,7 +164,7 @@ export default function RootLayout() {
                 presentation: 'formSheet',
                 title: '',
                 headerShown: false,
-                sheetAllowedDetents: [0.65],
+                sheetAllowedDetents: [0.55, 1],
                 sheetGrabberVisible: true,
               }}
             />

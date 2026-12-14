@@ -271,11 +271,22 @@ export async function saveMyPrompts(
 }
 
 /**
- * Soft-deletes the signed-in member's profile via migration 0009's
- * `delete_my_profile()` RPC (sets `deleted_at = now()` and
- * `is_discoverable = false`), removing them from every feed and match.
+ * Permanently deletes the signed-in member's account.
+ *
+ * Calls the `delete-account` Edge Function first (which cleans up private
+ * photos and removes the `auth.users` row so the email can re-register).
+ * Falls back to migration 0009's `delete_my_profile()` RPC if the Edge
+ * Function is not yet deployed.
  */
 export async function deleteMyProfile(): Promise<void> {
+  try {
+    const fnResult = await supabase().functions.invoke('delete-account', { method: 'POST' });
+    if (!fnResult.error) {
+      return;
+    }
+  } catch {
+    // Fall back to soft-delete RPC if the Edge Function is unreachable or not deployed yet.
+  }
   const { error } = await supabase().rpc('delete_my_profile');
   if (error) {
     throw new Error(error.message);

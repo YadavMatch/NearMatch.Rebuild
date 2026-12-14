@@ -33,6 +33,7 @@ type AuthValue = {
   enabled: boolean;
   signUp: (email: string, password: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
+  resetPassword: (email: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
 };
 
@@ -101,6 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error ? { ok: false, message: error.message } : { ok: true };
   }, []);
 
+  const resetPassword = useCallback(async (email: string): Promise<AuthResult> => {
+    if (!isSupabaseConfigured) {
+      return { ok: false, message: 'No backend is configured yet.' };
+    }
+    const { error } = await supabase().auth.resetPasswordForEmail(email);
+    return error ? { ok: false, message: error.message } : { ok: true };
+  }, []);
+
   const signOut = useCallback(async () => {
     if (!isSupabaseConfigured) {
       return;
@@ -117,9 +126,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       enabled: isSupabaseConfigured,
       signUp,
       signIn,
+      resetPassword,
       signOut,
     }),
-    [session, ready, signUp, signIn, signOut],
+    [session, ready, signUp, signIn, resetPassword, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

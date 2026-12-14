@@ -28,14 +28,14 @@ import { fetchCurrentUser, needsProfileSetup, recordAgeConfirmation } from '@/se
 import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
-type Mode = 'signup' | 'signin';
+type Mode = 'signup' | 'signin' | 'reset';
 
 export default function SignInScreen() {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: string }>();
-  const { signIn, signUp, enabled } = useAuth();
+  const { signIn, signUp, resetPassword, enabled } = useAuth();
   const { completeWelcome, state } = useDecisions();
 
   const [mode, setMode] = useState<Mode>(params.mode === 'signup' ? 'signup' : 'signin');
@@ -44,10 +44,12 @@ export default function SignInScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmationSentTo, setConfirmationSentTo] = useState<string | null>(null);
+  const [resetSentTo, setResetSentTo] = useState<string | null>(null);
   const [pendingDest, setPendingDest] = useState<'/profile-setup' | '/(tabs)' | null>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const isSignUp = mode === 'signup';
+  const isReset = mode === 'reset';
 
   // Wait until `seenWelcome` commits before navigating to `/(tabs)` so
   // TabLayout never sees stale `seenWelcome: false` and bounces back to /welcome.
@@ -63,6 +65,23 @@ export default function SignInScreen() {
   async function submit() {
     Keyboard.dismiss();
     const trimmed = email.trim();
+    if (isReset) {
+      if (!trimmed || !trimmed.includes('@')) {
+        setError('Enter the email address for your account.');
+        return;
+      }
+      setBusy(true);
+      setError(null);
+      const result = await resetPassword(trimmed);
+      setBusy(false);
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+      setResetSentTo(trimmed);
+      return;
+    }
+
     if (!trimmed || !password) {
       setError('Enter your email and a password.');
       return;
@@ -122,6 +141,36 @@ export default function SignInScreen() {
     return <Redirect href="/age-gate" />;
   }
 
+  if (resetSentTo) {
+    return (
+      <SafeAreaView
+        edges={['bottom']}
+        style={[styles.container, styles.centered, { backgroundColor: theme.background }]}>
+        <ThemedText type="title" style={styles.heading}>
+          Reset link sent
+        </ThemedText>
+        <ThemedText style={[styles.body, { color: theme.textSecondary }]}>
+          If an account exists for {resetSentTo}, we sent a password reset link. Check your inbox,
+          then come back and sign in.
+        </ThemedText>
+        <PressableScale
+          onPress={() => {
+            setResetSentTo(null);
+            setMode('signin');
+            setPassword('');
+            setError(null);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Back to sign in"
+          style={[styles.button, { backgroundColor: theme.accent }]}>
+          <ThemedText type="smallBold" style={[styles.buttonLabel, { color: theme.onAccent }]}>
+            Back to sign in
+          </ThemedText>
+        </PressableScale>
+      </SafeAreaView>
+    );
+  }
+
   // Sign-up succeeded but the account is not usable until the link is
   // clicked. Showing the deck now would be a lie, so the screen stops here.
   if (confirmationSentTo) {
@@ -162,8 +211,14 @@ export default function SignInScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
         <ThemedText type="title" style={styles.heading} accessibilityRole="header">
-          {isSignUp ? 'Create your account' : 'Welcome back'}
+          {isReset ? 'Reset your password' : isSignUp ? 'Create your account' : 'Welcome back'}
         </ThemedText>
+
+        {isReset ? (
+          <ThemedText style={[styles.body, { color: theme.textSecondary }]}>
+            Enter your account email and we&apos;ll send you a link to choose a new password.
+          </ThemedText>
+        ) : null}
 
         {!enabled ? (
           <View style={[styles.notice, { backgroundColor: theme.accentPale }]}>
@@ -188,9 +243,17 @@ export default function SignInScreen() {
             autoCapitalize="none"
             autoComplete="email"
             textContentType="emailAddress"
-            returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={() => passwordRef.current?.focus()}
+            returnKeyType={isReset ? 'go' : 'next'}
+            submitBehavior={isReset ? 'blurAndSubmit' : 'submit'}
+            onSubmitEditing={() => {
+              if (isReset) {
+                if (enabled && !busy) {
+                  submit().catch(() => {});
+                }
+              } else {
+                passwordRef.current?.focus();
+              }
+            }}
             accessibilityLabel="Email"
             style={[
               styles.input,
@@ -199,34 +262,52 @@ export default function SignInScreen() {
           />
         </View>
 
-        <View style={styles.field}>
-          <ThemedText type="smallBold" style={{ color: theme.textSecondary }}>
-            Password
-          </ThemedText>
-          <TextInput
-            ref={passwordRef}
-            value={password}
-            onChangeText={setPassword}
-            editable={enabled && !busy}
-            placeholder={isSignUp ? 'At least 8 characters' : 'Your password'}
-            placeholderTextColor={theme.textSecondary}
-            secureTextEntry
-            autoCapitalize="none"
-            autoComplete={isSignUp ? 'new-password' : 'current-password'}
-            textContentType={isSignUp ? 'newPassword' : 'password'}
-            accessibilityLabel="Password"
-            onSubmitEditing={() => {
-              if (enabled && !busy) {
-                submit().catch(() => {});
-              }
+        {!isReset ? (
+          <View style={styles.field}>
+            <ThemedText type="smallBold" style={{ color: theme.textSecondary }}>
+              Password
+            </ThemedText>
+            <TextInput
+              ref={passwordRef}
+              value={password}
+              onChangeText={setPassword}
+              editable={enabled && !busy}
+              placeholder={isSignUp ? 'At least 8 characters' : 'Your password'}
+              placeholderTextColor={theme.textSecondary}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              textContentType={isSignUp ? 'newPassword' : 'password'}
+              accessibilityLabel="Password"
+              onSubmitEditing={() => {
+                if (enabled && !busy) {
+                  submit().catch(() => {});
+                }
+              }}
+              returnKeyType="go"
+              style={[
+                styles.input,
+                { backgroundColor: theme.backgroundElement, borderColor: theme.border, color: theme.text },
+              ]}
+            />
+          </View>
+        ) : null}
+
+        {!isSignUp && !isReset ? (
+          <PressableScale
+            onPress={() => {
+              setMode('reset');
+              setError(null);
             }}
-            returnKeyType="go"
-            style={[
-              styles.input,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border, color: theme.text },
-            ]}
-          />
-        </View>
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="Forgot password"
+            style={styles.forgotLink}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              Forgot password?
+            </ThemedText>
+          </PressableScale>
+        ) : null}
 
         {error ? (
           <ThemedText type="small" style={{ color: theme.danger }} accessibilityLiveRegion="polite">
@@ -241,25 +322,44 @@ export default function SignInScreen() {
           disabled={!enabled || busy}
           accessibilityRole="button"
           accessibilityState={{ disabled: !enabled || busy }}
-          accessibilityLabel={isSignUp ? 'Create account' : 'Sign in'}
+          accessibilityLabel={
+            isReset ? 'Send reset link' : isSignUp ? 'Create account' : 'Sign in'
+          }
           style={[styles.button, { backgroundColor: theme.accent, opacity: !enabled || busy ? 0.5 : 1 }]}>
           {busy ? (
             <ActivityIndicator color={theme.onAccent} />
           ) : (
             <ThemedText type="smallBold" style={[styles.buttonLabel, { color: theme.onAccent }]}>
-              {isSignUp ? 'Create account' : 'Sign in'}
+              {isReset ? 'Send reset link' : isSignUp ? 'Create account' : 'Sign in'}
             </ThemedText>
           )}
         </PressableScale>
 
         <PressableScale
-          onPress={switchMode}
+          onPress={
+            isReset
+              ? () => {
+                  setMode('signin');
+                  setError(null);
+                }
+              : switchMode
+          }
           disabled={busy}
           accessibilityRole="button"
-          accessibilityLabel={isSignUp ? 'I already have an account' : 'Create an account instead'}
+          accessibilityLabel={
+            isReset
+              ? 'Back to sign in'
+              : isSignUp
+                ? 'I already have an account'
+                : 'Create an account instead'
+          }
           style={styles.switch}>
           <ThemedText type="small" style={{ color: theme.accent }}>
-            {isSignUp ? 'I already have an account' : 'Create an account instead'}
+            {isReset
+              ? 'Back to sign in'
+              : isSignUp
+                ? 'I already have an account'
+                : 'Create an account instead'}
           </ThemedText>
         </PressableScale>
 
@@ -313,6 +413,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
   },
   buttonLabel: { fontFamily: Fonts.rounded, fontSize: 16 },
+  forgotLink: { alignSelf: 'flex-end', minHeight: 36, justifyContent: 'center' },
   switch: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   legalRow: { paddingTop: Spacing.two, paddingHorizontal: Spacing.two },
 });
