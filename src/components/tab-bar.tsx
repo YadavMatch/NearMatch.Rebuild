@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Radius, Spacing, TAB_BAR_HEIGHT } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { isPurchasesConfigured } from '@/lib/purchases';
 
 /**
  * Per-route presentation. Keyed by route name so the bar stays declarative
@@ -11,6 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 const TABS: Record<string, { label: string; glyph: string; centre?: boolean }> = {
   index: { label: 'Discover', glyph: '🔥' },
   likes: { label: 'Likes', glyph: '❤️' },
+  ...(isPurchasesConfigured ? { premium: { label: 'Premium', glyph: '👑', centre: true } } : {}),
   messages: { label: 'Messages', glyph: '💬' },
   settings: { label: 'Settings', glyph: '⚙️' },
 };

@@ -10,6 +10,7 @@ import { APP_NAME } from '@/constants/app';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { captureLocation } from '@/lib/location';
+import { isPurchasesConfigured } from '@/lib/purchases';
 import { registerForPush } from '@/lib/push';
 import { deleteMyProfile, withdrawConsent } from '@/services';
 import { useAuth } from '@/store/auth';
@@ -131,11 +132,11 @@ export default function SettingsScreen() {
             </SettingsSection>
           ) : null}
 
-          {user && state.premium ? (
+          {user && (state.premium || isPurchasesConfigured) ? (
             <SettingsSection title="MEMBERSHIP">
               <SettingsRow
                 emoji="👑"
-                label="NearMatch Premium active"
+                label={state.premium ? `${APP_NAME} Premium active` : `Upgrade to ${APP_NAME} Premium`}
                 onPress={() => router.push('/(tabs)/premium')}
                 last
               />

@@ -8,6 +8,14 @@ If you change something listed here, update this file in the same commit.
 
 ## Latest Update (14 December 2026)
 
+- **NearMatch Premium Subscriptions Created in App Store Connect & Wired End-to-End on `feature/storekit-subscriptions` (14 Dec 2026, 12:04 PM IST):**
+  - **App Store Connect (`NearMatch Premium` · Group ID `22678445`):** Created all 3 Auto-Renewable Subscriptions with Availability (`175/176` regions), exact INR pricing, and saved `English (U.S.)` localizations — all in **`Prepare for Submission`** (active `1.1.0 (14)` Waiting for Review submission untouched):
+    - **1 Week:** `nearmatch.premium.weekly` (Apple ID `6846990005`, **`₹499.00`**)
+    - **1 Month:** `nearmatch.premium.monthly` (Apple ID `6846990725`, **`₹999.00`**)
+    - **3 Months:** `nearmatch.premium.quarterly` (Apple ID `6846991101`, **`₹1,999.00`**)
+  - **Mobile Client (`feature/storekit-subscriptions`):** Implemented [`src/lib/purchases.ts`](../src/lib/purchases.ts) (`react-native-purchases@12.1.0`, entitlement `'premium'`, guarded by `EXPO_PUBLIC_REVENUECAT_IOS_KEY`), Apple Guideline 3.1.1/3.1.2-compliant [`src/components/premium-plans.tsx`](../src/components/premium-plans.tsx) (live StoreKit `priceString`, Restore Purchases, Manage Subscription, auto-renewal disclosure, Terms & Privacy links), wired into `src/app/(tabs)/premium.tsx`, `src/app/paywall.tsx`, `src/app/(tabs)/_layout.tsx`, `src/components/tab-bar.tsx` (raised crown center tab when configured), `src/app/(tabs)/settings.tsx`, `src/store/auth.tsx` (binds RevenueCat `app_user_id` to Supabase UUID), `src/store/decisions.tsx` (`refreshEntitlement`), and updated Terms clause in `src/app/legal/[doc].tsx`.
+  - **Backend Webhook:** Added [`supabase/functions/revenuecat-webhook/index.ts`](../supabase/functions/revenuecat-webhook/index.ts) (`verify_jwt: false` in `supabase/config.jsonc`) verifying `REVENUECAT_WEBHOOK_SECRET` in constant time, calling `grant_premium` / `revoke_premium`, and logging INR lifecycle events into `public.subscription_events` (feeding `NearMatch-Admin`).
+  - **Verification (`feature/storekit-subscriptions`):** `npm run typecheck` (`0` errors), `./node_modules/.bin/eslint src/` (`0` errors, `0` warnings), `npx expo export --platform ios` (`1,889` modules, `6.9 MB` Hermes bundle, exit `0`), `bunx expo-doctor` (`19/20` — only 4 newly published SDK 58 patch bumps remain to apply via `bunx expo install --fix` before cutting `v1.2.0` Build `#15`).
 - **iOS `1.1.0` (Build `#14`) SUBMITTED TO APPLE APP REVIEW & CLAIMED EXACT NAME `NearMatch` (14 Dec 2026, 11:23 AM IST):**
   - Renamed unused placeholder app `6825091315` (`in.nearmatch.avnish`) from `NearMatch` → `NearMatch Legacy Archive` (`HTTP 200`, non-destructive).
   - Renamed live app `6840116941` (`com.nearmatch.rebuild`) from `NearMatch.Rebuild` → **`NearMatch`** (`HTTP 200`, `0` errors).

@@ -2,10 +2,13 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { PremiumPlans } from '@/components/premium-plans';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
+import { APP_NAME } from '@/constants/app';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { isPurchasesConfigured } from '@/lib/purchases';
 import { FREE_DAILY_LIKES } from '@/types';
 
 /**
@@ -29,7 +32,7 @@ export default function PaywallScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic">
       <Text style={styles.emoji} allowFontScaling={false}>
-        💛
+        {isPurchasesConfigured ? '👑' : '💛'}
       </Text>
 
       <ThemedText style={styles.title} accessibilityRole="header">
@@ -37,18 +40,32 @@ export default function PaywallScreen() {
       </ThemedText>
 
       <ThemedText style={[styles.body, { color: theme.textSecondary }]}>
-        You get {FREE_DAILY_LIKES} likes a day so every match stays intentional. Yours come back in{' '}
-        {resetsIn}.
+        {isPurchasesConfigured
+          ? `Free accounts get ${FREE_DAILY_LIKES} likes a day (resets in ${resetsIn}). Upgrade to ${APP_NAME} Premium for unlimited likes.`
+          : `You get ${FREE_DAILY_LIKES} likes a day so every match stays intentional. Yours come back in ${resetsIn}.`}
       </ThemedText>
+
+      {isPurchasesConfigured ? (
+        <PremiumPlans compact onUnlocked={() => router.back()} />
+      ) : null}
 
       <View style={styles.actions}>
         <PressableScale
           onPress={() => router.back()}
           accessibilityRole="button"
-          accessibilityLabel="Got it"
-          style={[styles.button, { backgroundColor: theme.accent }]}>
-          <ThemedText style={[styles.primaryLabel, { color: theme.onAccent }]}>
-            Got it
+          accessibilityLabel={isPurchasesConfigured ? 'Not now' : 'Got it'}
+          style={[
+            styles.button,
+            isPurchasesConfigured
+              ? { borderColor: theme.border, borderWidth: 1.5 }
+              : { backgroundColor: theme.accent },
+          ]}>
+          <ThemedText
+            style={[
+              styles.primaryLabel,
+              { color: isPurchasesConfigured ? theme.textSecondary : theme.onAccent },
+            ]}>
+            {isPurchasesConfigured ? 'Not now' : 'Got it'}
           </ThemedText>
         </PressableScale>
       </View>
@@ -79,6 +96,7 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.four,
     paddingTop: Spacing.five,
+    paddingBottom: Spacing.six,
     gap: Spacing.three,
     alignItems: 'center',
   },

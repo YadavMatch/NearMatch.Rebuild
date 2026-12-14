@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PremiumPlans } from '@/components/premium-plans';
 import { ThemedText } from '@/components/themed-text';
 import { APP_NAME } from '@/constants/app';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
@@ -56,20 +57,7 @@ export default function PremiumScreen() {
             ))}
           </View>
 
-          {/*
-            No purchase button, because there is nothing to buy: billing is
-            not wired up. A button that took a tap and did nothing would be
-            worse than saying so.
-          */}
-          <View style={[styles.notice, { backgroundColor: theme.accentPale }]}>
-            <ThemedText style={[styles.noticeTitle, { color: theme.accent }]}>
-              Launching soon
-            </ThemedText>
-            <ThemedText style={[styles.noticeBody, { color: theme.accent }]}>
-              Premium memberships are coming to {APP_NAME} very soon. We&apos;ll let you know in
-              the app the moment they are ready.
-            </ThemedText>
-          </View>
+          <PremiumPlans />
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -81,7 +69,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.four,
+    paddingBottom: Spacing.six,
     gap: Spacing.four,
   },
   navTitle: {
@@ -95,7 +83,7 @@ const styles = StyleSheet.create({
   hero: {
     alignItems: 'center',
     gap: Spacing.two,
-    paddingTop: Spacing.four,
+    paddingTop: Spacing.three,
   },
   crown: {
     fontSize: 64,
@@ -138,23 +126,5 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     fontWeight: '700',
     flex: 1,
-  },
-  notice: {
-    borderRadius: Radius.xl,
-    padding: Spacing.four,
-    gap: Spacing.two,
-    alignItems: 'center',
-  },
-  noticeTitle: {
-    fontFamily: Fonts.rounded,
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  noticeBody: {
-    fontFamily: Fonts.rounded,
-    fontSize: 16,
-    lineHeight: 23,
-    fontWeight: '500',
-    textAlign: 'center',
   },
 });

@@ -1,6 +1,7 @@
 import { Redirect, Tabs } from 'expo-router';
 
 import { TabBar } from '@/components/tab-bar';
+import { isPurchasesConfigured } from '@/lib/purchases';
 import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
@@ -36,7 +37,10 @@ export default function TabLayout() {
       tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" options={{ title: 'Discover' }} />
       <Tabs.Screen name="likes" options={{ title: 'Likes' }} />
-      <Tabs.Screen name="premium" options={{ title: 'Premium', href: null }} />
+      <Tabs.Screen
+        name="premium"
+        options={{ title: 'Premium', href: isPurchasesConfigured ? undefined : null }}
+      />
       <Tabs.Screen name="messages" options={{ title: 'Messages' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
