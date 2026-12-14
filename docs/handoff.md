@@ -6,8 +6,14 @@ find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
-## Latest Update (11 December 2026)
+## Latest Update (14 December 2026)
 
+- **iOS `1.1.0` (Build `#14`) SUBMITTED TO APPLE APP REVIEW & CLAIMED EXACT NAME `NearMatch` (14 Dec 2026, 11:23 AM IST):**
+  - Renamed unused placeholder app `6825091315` (`in.nearmatch.avnish`) from `NearMatch` → `NearMatch Legacy Archive` (`HTTP 200`, non-destructive).
+  - Renamed live app `6840116941` (`com.nearmatch.rebuild`) from `NearMatch.Rebuild` → **`NearMatch`** (`HTTP 200`, `0` errors).
+  - Submitted **iOS Version `1.1.0` (Build `#14`)** to Apple App Review — Submission ID **`1382f5d1-ac82-4aa7-ab0c-f489c1b58261`** (`HTTP 200`, `0` validation errors, status: **`Waiting for Review`**).
+  - Verified App Store Connect **Business → Paid Apps Agreement: `Active`** (through `22 Jul 2027`), **IndusInd Bank Ltd (`9962`, `INR`/`USD`, `Active`)**, **W-8BEN Tax Forms (`Active`)**, and **DSA (`Active`)** — 100% cleared to create INR subscription tiers inside `NearMatch Premium` (`22678445`).
+  - **NearMatch Admin & Director Portfolio** deployed live 24/7 on Vercel (`https://nearmatch-admin.vercel.app` & `/director`, both verified `HTTP 200`).
 - **Push Automation (`0018`), `NearMatch-Admin` Portal & Build `#14` Attached (11 Dec 2026, 8:00 AM IST):**
   - **Live Supabase (`gsogrvpstliezlurjsvf`):** Applied `0017` (`app_config`, `app_config_history`, `subscription_events`, `system_events`, `security_audits`, `admin_security_inventory()`, revoked `anon` execute on `public.is_blocked`) and `0018_push_campaigns.sql` (`1` active 4×/day IST campaign + `24` witty Hinglish/English jokey templates + `push_deliveries` + `push_marketing_opt_in`); deployed `push-dispatcher` Edge Function live (`ACTIVE`, `v1`, `verify_jwt: true`).
   - **App Store Connect (`6840116941`):** Build `1.1.0 (14)` passed processing (`Ready to Submit`), attached & saved cleanly on Version `1.1.0` (`0` validation errors, exact couple icon verified). Unreleased placeholder `6825091315` (`in.nearmatch.avnish`, `1.0 Prepare for Submission`) currently holds the name `NearMatch`; App Store Connect session expired right before renaming it & submitting — sign in once in the built-in browser pane to finish v1.1.0 submission.
