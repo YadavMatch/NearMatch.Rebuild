@@ -24,7 +24,7 @@ export const REVENUECAT_ENTITLEMENT_ID = 'premium';
 export const PREMIUM_PRODUCT_IDS = {
   weekly: 'nearmatch.premium.weekly',
   monthly: 'nearmatch.premium.monthly',
-  quarterly: 'nearmatch.premium.quarterly',
+  twoMonth: 'nearmatch.premium.twomonth',
 } as const;
 
 export type PremiumProductId = (typeof PREMIUM_PRODUCT_IDS)[keyof typeof PREMIUM_PRODUCT_IDS];
@@ -60,11 +60,11 @@ const PLAN_METADATA: Record<
     sublabel: 'Full access, billed monthly',
     badge: 'Popular',
   },
-  [PREMIUM_PRODUCT_IDS.quarterly]: {
+  [PREMIUM_PRODUCT_IDS.twoMonth]: {
     order: 3,
-    label: '3 Months',
-    periodLabel: 'per 3 months',
-    sublabel: 'Save 33% vs monthly',
+    label: '2 Months',
+    periodLabel: 'per 2 months',
+    sublabel: 'Full access, billed every two months',
     badge: 'Best Value',
   },
 };
@@ -169,10 +169,22 @@ export async function fetchPremiumPlans(appUserId?: string | null): Promise<Prem
   const offerings = await Purchases.getOfferings();
   const packages = offerings.current?.availablePackages ?? [];
 
-  const mapped = packages.map((pkg) => {
-    const productId = pkg.product.identifier;
+  const approved = [
+    { id: PREMIUM_PRODUCT_IDS.weekly, android: 'nearmatch.premium.weekly:weekly', period: 'P1W', price: 499 },
+    { id: PREMIUM_PRODUCT_IDS.monthly, android: 'nearmatch.premium.monthly:monthly', period: 'P1M', price: 999 },
+    { id: PREMIUM_PRODUCT_IDS.twoMonth, android: 'nearmatch.premium.twomonth:two-month', period: 'P2M', price: 1499 },
+  ];
+  const mapped = packages.flatMap((pkg) => {
+    const match = approved.find((plan) =>
+      pkg.product.identifier === (Platform.OS === 'android' ? plan.android : plan.id) &&
+      pkg.product.currencyCode === 'INR' &&
+      Math.abs(pkg.product.price - plan.price) < 0.005 &&
+      pkg.product.subscriptionPeriod === plan.period
+    );
+    if (!match) return [];
+    const productId = match.id;
     const meta = PLAN_METADATA[productId];
-    return {
+    return [{
       order: meta?.order ?? 99,
       option: {
         productId,
@@ -183,9 +195,10 @@ export async function fetchPremiumPlans(appUserId?: string | null): Promise<Prem
         priceString: pkg.product.priceString,
         pkg,
       } satisfies PremiumPlanOption,
-    };
+    }];
   });
 
+  if (mapped.length !== approved.length || new Set(mapped.map((entry) => entry.option.productId)).size !== approved.length) return [];
   mapped.sort((a, b) => a.order - b.order);
   return mapped.map((entry) => entry.option);
 }
