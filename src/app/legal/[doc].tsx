@@ -28,7 +28,8 @@ const DOCS: Record<string, { title: string; body: string[] }> = {
       `1. 18+ eligibility: You must be at least 18 years old to use ${APP_NAME}. Misrepresenting your age or identity is prohibited.`,
       '2. Acceptable behaviour: Treat other members with respect. Harassment, hate speech, threats, impersonation, underage accounts, explicit abuse, spam, or scams are strictly prohibited.',
       '3. Reporting & blocking: You can block or report any profile or conversation inside the app. Blocking takes effect immediately so the blocked person cannot view your profile, match with you, or message you. Reports are reviewed and may lead to account removal.',
-      `4. Enforcement & contact: We reserve the right to restrict or terminate accounts that violate these terms. Questions can be sent to ${SUPPORT_EMAIL}.`,
+      `4. Subscriptions & billing: Optional ${APP_NAME} Premium subscriptions (1 Week, 1 Month, and 3 Months) are billed through your Apple ID (or Google Play) account at confirmation of purchase and automatically renew unless cancelled at least 24 hours before the end of the current period. You can manage or cancel your subscription anytime in your App Store Account Settings.`,
+      `5. Enforcement & contact: We reserve the right to restrict or terminate accounts that violate these terms. Questions can be sent to ${SUPPORT_EMAIL}.`,
     ],
   },
   'data-request': {

@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { configurePurchases, logoutPurchases } from '@/lib/purchases';
 import { unregisterPush } from '@/lib/push';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { setCurrentUserId } from '@/services/supabase-service';
@@ -59,6 +60,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           setSession(data.session);
           setCurrentUserId(data.session?.user.id ?? null);
+          if (data.session?.user.id) {
+            configurePurchases(data.session.user.id).catch(() => {});
+          }
           setReady(true);
         }
       })
@@ -73,6 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // The data layer picks its implementation from this, so it has to be
       // updated before any screen re-renders and refetches.
       setCurrentUserId(next?.user.id ?? null);
+      if (next?.user.id) {
+        configurePurchases(next.user.id).catch(() => {});
+      }
     });
 
     return () => {
@@ -114,7 +121,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) {
       return;
     }
-    await unregisterPush().catch(() => {});
+    await Promise.all([
+      unregisterPush().catch(() => {}),
+      logoutPurchases().catch(() => {}),
+    ]);
     await supabase().auth.signOut().catch(() => {});
   }, []);
 

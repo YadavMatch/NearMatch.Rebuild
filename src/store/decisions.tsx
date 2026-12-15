@@ -18,6 +18,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { getLivePremiumStatus } from '@/lib/purchases';
 import {
   blockUser,
   fetchEntitlement,
@@ -27,6 +28,7 @@ import {
   resetConversations,
   submitReport,
 } from '@/services';
+import { useAppConfig } from '@/store/app-config';
 import { useAuth } from '@/store/auth';
 import {
   FREE_DAILY_LIKES,
@@ -221,6 +223,8 @@ type DecisionsValue = {
   /** False once a free account has used its daily likes. */
   canLike: boolean;
   setPremium: (premium: boolean) => Promise<void>;
+  /** Re-syncs Premium status from Supabase and StoreKit. */
+  refreshEntitlement: () => Promise<boolean>;
   /** Records an 18+ declaration against the date of birth given. */
   confirmAge: (dateOfBirth: Date) => Promise<void>;
   /** Records that someone declared an age under 18. */
@@ -238,7 +242,9 @@ type DecisionsValue = {
 const DecisionsContext = createContext<DecisionsValue | undefined>(undefined);
 
 export function DecisionsProvider({ children }: { children: ReactNode }) {
+  const { config } = useAppConfig();
   const { user, ready: authReady } = useAuth();
+  const dailyLikeCap = config.dailyLikeCap || FREE_DAILY_LIKES;
   const [state, dispatch] = useReducer(reducer, initialState);
   const previousUserIdRef = useRef<string | null>(null);
 
@@ -399,6 +405,21 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'setPremium', premium });
   }, []);
 
+  const refreshEntitlement = useCallback(async (): Promise<boolean> => {
+    if (!user) {
+      return false;
+    }
+    const [serverPremium, storePremium] = await Promise.all([
+      fetchEntitlement().catch(() => null),
+      getLivePremiumStatus(user.id).catch(() => null),
+    ]);
+    const active = Boolean(serverPremium || storePremium);
+    if (serverPremium !== null || storePremium !== null) {
+      dispatch({ type: 'setPremium', premium: active });
+    }
+    return active;
+  }, [user]);
+
   // Clear per-account decisions and entitlement when signing out or switching
   // accounts so one account never inherits another's swipes, blocks, or tier.
   useEffect(() => {
@@ -414,22 +435,21 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     }
   }, [authReady, user?.id]);
 
-  // With an account, Premium is whatever the server says — the same value the
-  // like-limit trigger reads. The Settings toggle is a seed-data affordance;
-  // letting it override this is what made the app promise unlimited likes
-  // that the database then refused.
+  // With an account, Premium is whatever the server / StoreKit says — the same
+  // value the like-limit trigger reads.
   useEffect(() => {
     if (!user) {
       return;
     }
     let cancelled = false;
-    fetchEntitlement()
-      .then((premium) => {
-        if (!cancelled && premium !== null) {
-          dispatch({ type: 'setPremium', premium });
-        }
-      })
-      .catch(() => {});
+    Promise.all([
+      fetchEntitlement().catch(() => null),
+      getLivePremiumStatus(user.id).catch(() => null),
+    ]).then(([serverPremium, storePremium]) => {
+      if (!cancelled && (serverPremium !== null || storePremium !== null)) {
+        dispatch({ type: 'setPremium', premium: Boolean(serverPremium || storePremium) });
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -481,9 +501,10 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       isBlocked: (profileId: string) => state.blocked.includes(profileId),
       canUndo: state.history.length > 0,
       likesUsedToday,
-      likesRemaining: state.premium ? null : Math.max(0, FREE_DAILY_LIKES - likesUsedToday),
-      canLike: state.premium || likesUsedToday < FREE_DAILY_LIKES,
+      likesRemaining: state.premium ? null : Math.max(0, dailyLikeCap - likesUsedToday),
+      canLike: state.premium || likesUsedToday < dailyLikeCap,
       setPremium,
+      refreshEntitlement,
       like,
       superLike,
       pass,
@@ -517,6 +538,8 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     confirmAge,
     blockUnderage,
     setPremium,
+    refreshEntitlement,
+    dailyLikeCap,
   ]);
 
   return <DecisionsContext.Provider value={value}>{children}</DecisionsContext.Provider>;

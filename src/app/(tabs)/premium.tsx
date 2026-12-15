@@ -1,24 +1,28 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PremiumPlans } from '@/components/premium-plans';
 import { ThemedText } from '@/components/themed-text';
 import { APP_NAME } from '@/constants/app';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppConfig } from '@/store/app-config';
 import { useDecisions } from '@/store/decisions';
-import { FREE_DAILY_LIKES } from '@/types';
-
-const BENEFITS = [
-  { emoji: '💛', label: `Unlimited likes — free accounts get ${FREE_DAILY_LIKES} a day` },
-  { emoji: '🚀', label: 'Priority likes — you appear first for people you like' },
-  { emoji: '👀', label: 'See everyone who liked you' },
-  { emoji: '⚡', label: 'Daily 30-minute Profile Boost' },
-  { emoji: '✓', label: 'Browse verified profiles only' },
-] as const;
 
 export default function PremiumScreen() {
   const theme = useTheme();
+  const { config } = useAppConfig();
   const { state, likesRemaining } = useDecisions();
+  const dailyLikeCap = config.dailyLikeCap;
+
+  // Every benefit listed here is genuinely implemented and server-enforced
+  // (Apple App Store Review Guidelines 2.1 & 3.1.2).
+  const benefits = [
+    { emoji: '💛', label: `Unlimited daily likes — free accounts get ${dailyLikeCap} a day` },
+    { emoji: '👀', label: 'See everyone who liked you & match back instantly' },
+    { emoji: '🚀', label: 'Priority placement — appear higher in Discover near you' },
+    { emoji: '🎛️', label: 'Full discovery preferences for distance, age & who you see' },
+  ] as const;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -38,15 +42,15 @@ export default function PremiumScreen() {
           <View style={[styles.status, { backgroundColor: theme.verifiedPale }]}>
             <ThemedText style={[styles.statusText, { color: theme.verified }]}>
               {state.premium
-                ? 'You have Premium — unlimited likes.'
+                ? 'You have Premium — unlimited likes & full admirer access.'
                 : likesRemaining === 0
                   ? 'You have used all your likes today.'
-                  : `You have ${likesRemaining} of ${FREE_DAILY_LIKES} likes left today.`}
+                  : `You have ${likesRemaining} of ${dailyLikeCap} likes left today.`}
             </ThemedText>
           </View>
 
           <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-            {BENEFITS.map((benefit) => (
+            {benefits.map((benefit) => (
               <View key={benefit.label} style={styles.benefit}>
                 <Text style={styles.benefitEmoji} allowFontScaling={false}>
                   {benefit.emoji}
@@ -56,20 +60,7 @@ export default function PremiumScreen() {
             ))}
           </View>
 
-          {/*
-            No purchase button, because there is nothing to buy: billing is
-            not wired up. A button that took a tap and did nothing would be
-            worse than saying so.
-          */}
-          <View style={[styles.notice, { backgroundColor: theme.accentPale }]}>
-            <ThemedText style={[styles.noticeTitle, { color: theme.accent }]}>
-              Launching soon
-            </ThemedText>
-            <ThemedText style={[styles.noticeBody, { color: theme.accent }]}>
-              Premium memberships are coming to {APP_NAME} very soon. We&apos;ll let you know in
-              the app the moment they are ready.
-            </ThemedText>
-          </View>
+          <PremiumPlans />
         </ScrollView>
       </SafeAreaView>
     </View>
@@ -81,7 +72,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1 },
   content: {
     paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.four,
+    paddingBottom: Spacing.six,
     gap: Spacing.four,
   },
   navTitle: {
@@ -95,7 +86,7 @@ const styles = StyleSheet.create({
   hero: {
     alignItems: 'center',
     gap: Spacing.two,
-    paddingTop: Spacing.four,
+    paddingTop: Spacing.three,
   },
   crown: {
     fontSize: 64,
@@ -134,27 +125,9 @@ const styles = StyleSheet.create({
   },
   benefitLabel: {
     fontFamily: Fonts.rounded,
-    fontSize: 18,
-    lineHeight: 26,
+    fontSize: 17,
+    lineHeight: 25,
     fontWeight: '700',
     flex: 1,
-  },
-  notice: {
-    borderRadius: Radius.xl,
-    padding: Spacing.four,
-    gap: Spacing.two,
-    alignItems: 'center',
-  },
-  noticeTitle: {
-    fontFamily: Fonts.rounded,
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  noticeBody: {
-    fontFamily: Fonts.rounded,
-    fontSize: 16,
-    lineHeight: 23,
-    fontWeight: '500',
-    textAlign: 'center',
   },
 });

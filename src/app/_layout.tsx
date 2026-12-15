@@ -10,6 +10,8 @@ import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useNotificationRouting } from '@/hooks/use-notification-routing';
 import { configureNotificationHandler } from '@/lib/push';
+import { installGlobalErrorTelemetry, reportMobileError } from '@/lib/telemetry';
+import { AppConfigProvider, useAppConfig } from '@/store/app-config';
 import { AuthProvider } from '@/store/auth';
 import { DecisionsProvider } from '@/store/decisions';
 
@@ -17,11 +19,15 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /**
  * Root recovery screen so an unexpected render error offers a retry instead
- * of a hard crash.
+ * of a hard crash, while forwarding sanitized diagnostics to NearMatch-Admin.
  */
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const scheme = useColorScheme();
   const theme = scheme === 'dark' ? Colors.dark : Colors.light;
+
+  useEffect(() => {
+    reportMobileError('Root render boundary crash', error, 'error');
+  }, [error]);
 
   return (
     <View style={[errorStyles.container, { backgroundColor: theme.background }]}>
@@ -81,6 +87,39 @@ function NotificationRouter() {
   return null;
 }
 
+function MaintenanceGate({ children }: { children: React.ReactNode }) {
+  const { config, refreshConfig } = useAppConfig();
+  const scheme = useColorScheme();
+  const theme = scheme === 'dark' ? Colors.dark : Colors.light;
+
+  if (!config.maintenanceMode) {
+    return <>{children}</>;
+  }
+
+  return (
+    <View style={[errorStyles.container, { backgroundColor: theme.background }]}>
+      <Text style={{ fontSize: 52, lineHeight: 60 }} allowFontScaling={false}>
+        🛠️
+      </Text>
+      <Text style={[errorStyles.title, { color: theme.text }]}>
+        {config.welcomeHeadline} is updating
+      </Text>
+      <Text style={[errorStyles.body, { color: theme.textSecondary }]}>
+        {config.maintenanceMessage}
+      </Text>
+      <Pressable
+        onPress={() => {
+          refreshConfig().catch(() => {});
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Check again"
+        style={[errorStyles.button, { backgroundColor: theme.accent }]}>
+        <Text style={[errorStyles.buttonLabel, { color: theme.onAccent }]}>Check again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -95,6 +134,7 @@ export default function RootLayout() {
   // where none of it exists.
   useEffect(() => {
     configureNotificationHandler();
+    installGlobalErrorTelemetry();
   }, []);
 
   useEffect(() => {
@@ -111,8 +151,10 @@ export default function RootLayout() {
     // Without this wrapper gestures silently do nothing — no error, no warning.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
+        <AppConfigProvider>
         <AuthProvider>
         <DecisionsProvider>
+          <MaintenanceGate>
           <NotificationRouter />
           <Stack
             screenOptions={{
@@ -179,8 +221,10 @@ export default function RootLayout() {
               }}
             />
           </Stack>
+          </MaintenanceGate>
         </DecisionsProvider>
         </AuthProvider>
+        </AppConfigProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );

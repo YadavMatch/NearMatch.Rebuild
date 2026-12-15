@@ -455,6 +455,11 @@
     // instead — see supabase/functions/verification-webhook/index.ts.
     "verification-webhook": {
       "verify_jwt": false
+    },
+    // RevenueCat sends a shared Authorization header rather than a Supabase user
+    // JWT. The handler verifies REVENUECAT_WEBHOOK_SECRET in constant time.
+    "revenuecat-webhook": {
+      "verify_jwt": false
     }
   },
 

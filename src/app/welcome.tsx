@@ -8,13 +8,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
-import { APP_NAME, APP_TAGLINE } from '@/constants/app';
 import { Fonts, LOGO_FONT, Radius, Spacing } from '@/constants/theme';
+import { useAppConfig } from '@/store/app-config';
 import { useDecisions } from '@/store/decisions';
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
+  const { config } = useAppConfig();
   const { state, completeWelcome } = useDecisions();
   const [skipping, setSkipping] = useState(false);
 
@@ -83,18 +84,18 @@ export default function WelcomeScreen() {
               source={require('@/assets/images/heart-mark.png')}
               style={styles.logoMark}
               contentFit="contain"
-              accessibilityLabel={`${APP_NAME} logo`}
+              accessibilityLabel={`${config.welcomeHeadline} logo`}
             />
           </Animated.View>
 
           <Animated.View entering={entrance(200)}>
             <ThemedText style={styles.title} accessibilityRole="header">
-              {APP_NAME}
+              {config.welcomeHeadline}
             </ThemedText>
           </Animated.View>
 
           <Animated.View entering={entrance(320)}>
-            <ThemedText style={styles.tagline}>{APP_TAGLINE}</ThemedText>
+            <ThemedText style={styles.tagline}>{config.welcomeTagline}</ThemedText>
           </Animated.View>
         </View>
 
