@@ -594,6 +594,7 @@ type ProfileRow = {
   emoji: string | null;
   verified: boolean;
   photo_path?: string | null;
+  photo_paths?: string[] | null;
 };
 
 function toProfile(
@@ -601,7 +602,9 @@ function toProfile(
   proximity: string,
   prompts: Prompt[],
   photoUrl: string | null = null,
+  photoUrls: string[] = [],
 ): Profile {
+  const orderedUrls = photoUrls.length > 0 ? photoUrls : photoUrl ? [photoUrl] : [];
   return {
     id: row.id,
     name: row.name,
@@ -610,7 +613,8 @@ function toProfile(
     location: row.location_label ?? '',
     proximity,
     emoji: row.emoji ?? '👋',
-    photoUrl,
+    photoUrl: orderedUrls[0] ?? null,
+    photoUrls: orderedUrls,
     verified: row.verified,
     bio: row.bio ?? '',
     interests: row.interests ?? [],
@@ -622,13 +626,37 @@ function toCurrentUser(
   row: ProfileRow,
   prompts: Prompt[],
   photoUrl: string | null = null,
+  photoUrls: string[] = [],
 ): CurrentUser {
-  const { proximity: _ignored, ...rest } = toProfile(row, '', prompts, photoUrl);
+  const { proximity: _ignored, ...rest } = toProfile(row, '', prompts, photoUrl, photoUrls);
   return rest;
 }
 
 const PROFILE_COLUMNS =
-  'id, name, age, job_title, location_label, bio, interests, emoji, verified, photo_path';
+  'id, name, age, job_title, location_label, bio, interests, emoji, verified, photo_path, photo_paths';
+
+const MAX_PROFILE_PHOTOS = 6;
+
+/** Batch-fetches `photo_paths` for deck profiles without changing `discover_feed()`'s return signature. */
+async function galleryPathsFor(ids: string[]): Promise<Map<string, string[]>> {
+  const byProfile = new Map<string, string[]>();
+  if (ids.length === 0) {
+    return byProfile;
+  }
+  const { data, error } = await supabase()
+    .from('profiles')
+    .select('id, photo_path, photo_paths')
+    .in('id', ids);
+  if (error || !data) {
+    return byProfile;
+  }
+  for (const row of data as { id: string; photo_path: string | null; photo_paths: string[] | null }[]) {
+    const raw = (row.photo_paths ?? []).filter(Boolean);
+    const paths = raw.length > 0 ? raw : row.photo_path ? [row.photo_path] : [];
+    byProfile.set(row.id, paths.slice(0, MAX_PROFILE_PHOTOS));
+  }
+  return byProfile;
+}
 
 const PHOTO_BUCKET = 'profile-photos';
 /** Long enough to browse a deck, short enough that a copied link dies quickly. */
@@ -698,31 +726,97 @@ export async function uploadProfilePhoto(base64: string, mimeType: string): Prom
     throw new Error(uploadError.message);
   }
 
-  const { error } = await supabase().from('profiles').update({ photo_path: path }).eq('id', me);
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  profileCache.delete(me);
-  currentUserCache = UNKNOWN_USER;
-
-  const signed = await signPhotos([path]);
-  return signed.get(path) ?? '';
+  const existing = await readMyPhotoPaths();
+  const rest = existing.filter((p) => p !== path);
+  const signedUrls = await persistMyPhotoPaths([path, ...rest]);
+  return signedUrls[0] ?? '';
 }
 
-/** Removes the photo, falling back to the emoji. */
+/** Removes the stored photo, falling back to the emoji. */
 export async function removeProfilePhoto(): Promise<void> {
+  await removeProfilePhotoAt(0);
+}
+
+/** Reads the signed-in member's current ordered photo paths from Postgres. */
+async function readMyPhotoPaths(): Promise<string[]> {
   const me = requireUser();
-  const { data } = await supabase().from('profiles').select('photo_path').eq('id', me).maybeSingle();
-  if (data?.photo_path) {
-    await supabase().storage.from(PHOTO_BUCKET).remove([data.photo_path]);
+  const { data } = await supabase()
+    .from('profiles')
+    .select('photo_path, photo_paths')
+    .eq('id', me)
+    .maybeSingle();
+  const raw = ((data?.photo_paths as string[] | null) ?? []).filter(Boolean);
+  if (raw.length > 0) {
+    return raw.slice(0, MAX_PROFILE_PHOTOS);
   }
-  const { error } = await supabase().from('profiles').update({ photo_path: null }).eq('id', me);
+  return data?.photo_path ? [data.photo_path as string] : [];
+}
+
+/** Saves ordered `photo_paths` and keeps legacy `photo_path` synced as primary cover photo. */
+async function persistMyPhotoPaths(paths: string[]): Promise<string[]> {
+  const me = requireUser();
+  const clean = paths.filter(Boolean).slice(0, MAX_PROFILE_PHOTOS);
+  const { error } = await supabase()
+    .from('profiles')
+    .update({
+      photo_paths: clean,
+      photo_path: clean[0] ?? null,
+    })
+    .eq('id', me);
   if (error) {
     throw new Error(error.message);
   }
   profileCache.delete(me);
   currentUserCache = UNKNOWN_USER;
+  const signed = await signPhotos(clean);
+  return clean.map((p) => signed.get(p) ?? '').filter(Boolean);
+}
+
+/** Uploads an additional photo (up to 6 total) to the member's private gallery. */
+export async function addProfilePhoto(base64: string, mimeType: string): Promise<string[]> {
+  const me = requireUser();
+  const existing = await readMyPhotoPaths();
+  if (existing.length >= MAX_PROFILE_PHOTOS) {
+    throw new Error(`You can add up to ${MAX_PROFILE_PHOTOS} photos.`);
+  }
+  const extension = mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg';
+  const path = `${me}/gallery_${Date.now()}.${extension}`;
+
+  const { error: uploadError } = await supabase()
+    .storage.from(PHOTO_BUCKET)
+    .upload(path, base64ToBytes(base64), { contentType: mimeType, upsert: true });
+  if (uploadError) {
+    throw new Error(uploadError.message);
+  }
+
+  return persistMyPhotoPaths([...existing, path]);
+}
+
+/** Removes one photo from the member's gallery and deletes its storage object. */
+export async function removeProfilePhotoAt(index: number): Promise<string[]> {
+  const existing = await readMyPhotoPaths();
+  if (index < 0 || index >= existing.length) {
+    const signed = await signPhotos(existing);
+    return existing.map((p) => signed.get(p) ?? '').filter(Boolean);
+  }
+  const removedPath = existing[index];
+  const next = existing.filter((_, i) => i !== index);
+  if (removedPath) {
+    await supabase().storage.from(PHOTO_BUCKET).remove([removedPath]).catch(() => {});
+  }
+  return persistMyPhotoPaths(next);
+}
+
+/** Promotes the photo at `index` to be the member's primary cover photo (index 0). */
+export async function setPrimaryProfilePhoto(index: number): Promise<string[]> {
+  const existing = await readMyPhotoPaths();
+  if (index <= 0 || index >= existing.length) {
+    const signed = await signPhotos(existing);
+    return existing.map((p) => signed.get(p) ?? '').filter(Boolean);
+  }
+  const chosen = existing[index];
+  const next = [chosen, ...existing.filter((_, i) => i !== index)];
+  return persistMyPhotoPaths(next);
 }
 
 /** A placeholder so a screen rendering before the first fetch has a shape to use. */
@@ -805,18 +899,26 @@ async function hydrateProfiles(ids: string[]): Promise<void> {
   }
   const { data } = await supabase().from('profiles').select(PROFILE_COLUMNS).in('id', missing);
   const rows = (data ?? []) as ProfileRow[];
+  const allPaths = rows.flatMap((r) => {
+    const gallery = (r.photo_paths ?? []).filter(Boolean);
+    return gallery.length > 0 ? gallery : r.photo_path ? [r.photo_path] : [];
+  });
   const [prompts, photos] = await Promise.all([
     promptsFor(missing),
-    signPhotos(rows.map((r) => r.photo_path ?? '')),
+    signPhotos(allPaths),
   ]);
   for (const row of rows) {
+    const gallery = (row.photo_paths ?? []).filter(Boolean);
+    const orderedPaths = gallery.length > 0 ? gallery : row.photo_path ? [row.photo_path] : [];
+    const signedUrls = orderedPaths.map((p) => photos.get(p) ?? '').filter(Boolean);
     profileCache.set(
       row.id,
       toProfile(
         row,
         'Distance unknown',
         prompts.get(row.id) ?? [],
-        photos.get(row.photo_path ?? '') ?? null,
+        signedUrls[0] ?? null,
+        signedUrls,
       ),
     );
   }
@@ -884,13 +986,28 @@ export const supabaseService: DataService = {
       throw new Error(error.message);
     }
     const rows = (data ?? []) as (ProfileRow & { proximity: string })[];
-    const [prompts, photos] = await Promise.all([
-      promptsFor(rows.map((r) => r.id)),
-      signPhotos(rows.map((r) => r.photo_path ?? '')),
+    const ids = rows.map((r) => r.id);
+    const [prompts, galleryMap] = await Promise.all([
+      promptsFor(ids),
+      galleryPathsFor(ids),
     ]);
-    const deck = rows.map((r) =>
-      toProfile(r, r.proximity, prompts.get(r.id) ?? [], photos.get(r.photo_path ?? '') ?? null),
-    );
+    const allPaths = rows.flatMap((r) => {
+      const g = galleryMap.get(r.id) ?? [];
+      return g.length > 0 ? g : r.photo_path ? [r.photo_path] : [];
+    });
+    const photos = await signPhotos(allPaths);
+    const deck = rows.map((r) => {
+      const g = galleryMap.get(r.id) ?? [];
+      const orderedPaths = g.length > 0 ? g : r.photo_path ? [r.photo_path] : [];
+      const signedUrls = orderedPaths.map((p) => photos.get(p) ?? '').filter(Boolean);
+      return toProfile(
+        r,
+        r.proximity,
+        prompts.get(r.id) ?? [],
+        signedUrls[0] ?? null,
+        signedUrls,
+      );
+    });
     deck.forEach((p) => profileCache.set(p.id, p));
     return deck;
   },
@@ -915,14 +1032,18 @@ export const supabaseService: DataService = {
       throw new Error(error?.message ?? 'Could not load your profile.');
     }
     const row = data as ProfileRow;
+    const gallery = (row.photo_paths ?? []).filter(Boolean);
+    const orderedPaths = gallery.length > 0 ? gallery : row.photo_path ? [row.photo_path] : [];
     const [prompts, photos] = await Promise.all([
       promptsFor([me]),
-      signPhotos([row.photo_path ?? '']),
+      signPhotos(orderedPaths),
     ]);
+    const signedUrls = orderedPaths.map((p) => photos.get(p) ?? '').filter(Boolean);
     currentUserCache = toCurrentUser(
       row,
       prompts.get(me) ?? [],
-      photos.get(row.photo_path ?? '') ?? null,
+      signedUrls[0] ?? null,
+      signedUrls,
     );
     return currentUserCache;
   },

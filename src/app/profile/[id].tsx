@@ -1,14 +1,21 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Alert,
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { InterestChip, VerifiedBadge } from '@/components/badges';
 import { PressableScale } from '@/components/pressable-scale';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { PromptCard } from '@/components/prompt-card';
-import { ScreenLoading, EmptyState } from '@/components/screen-state';
+import { EmptyState, ScreenLoading } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchProfile } from '@/services';
 import { useDecisions } from '@/store/decisions';
@@ -18,17 +25,18 @@ export default function ProfileDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const theme = useTheme();
+  const { width } = useWindowDimensions();
   const { block, isBlocked } = useDecisions();
   const [profile, setProfile] = useState<Profile | undefined | null>(undefined);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setActivePhotoIndex(0);
 
     fetchProfile(id)
       .then((result) => {
         if (!cancelled) {
-          // `null` means "looked and did not find", distinct from `undefined`
-          // meaning "still looking".
           setProfile(result ?? null);
         }
       })
@@ -52,16 +60,53 @@ export default function ProfileDetailScreen() {
   }
 
   const blocked = isBlocked(profile.id);
+  const gallery =
+    profile.photoUrls && profile.photoUrls.length > 0
+      ? profile.photoUrls
+      : profile.photoUrl
+        ? [profile.photoUrl]
+        : [];
+  const heroWidth = Math.max(260, width - Spacing.three * 2);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <ProfilePhoto
-        emoji={profile.emoji}
-        photoUrl={profile.photoUrl}
-        name={profile.name}
-        size={120}
-        style={styles.hero}
-      />
+      {gallery.length > 1 ? (
+        <View style={styles.galleryWrap}>
+          <FlatList
+            data={gallery}
+            keyExtractor={(url, idx) => `${url}-${idx}`}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              const idx = Math.round(e.nativeEvent.contentOffset.x / heroWidth);
+              setActivePhotoIndex(Math.max(0, Math.min(gallery.length - 1, idx)));
+            }}
+            renderItem={({ item }) => (
+              <ProfilePhoto
+                emoji={profile.emoji}
+                photoUrl={item}
+                name={profile.name}
+                size={120}
+                style={[styles.hero, { width: heroWidth }]}
+              />
+            )}
+          />
+          <View style={styles.galleryCounter} pointerEvents="none">
+            <ThemedText style={styles.galleryCounterText}>
+              {activePhotoIndex + 1} / {gallery.length}
+            </ThemedText>
+          </View>
+        </View>
+      ) : (
+        <ProfilePhoto
+          emoji={profile.emoji}
+          photoUrl={profile.photoUrl}
+          name={profile.name}
+          size={120}
+          style={styles.hero}
+        />
+      )}
 
       <View style={styles.header}>
         <View style={styles.nameRow}>
@@ -87,11 +132,6 @@ export default function ProfileDetailScreen() {
         <PromptCard key={prompt.id} prompt={prompt} />
       ))}
 
-      {/*
-        Safety controls sit on the profile itself, where someone looking at a
-        person they are uneasy about will actually look for them. Apple's
-        guideline 1.2 requires both for a dating app.
-      */}
       <View style={styles.safety}>
         <PressableScale
           onPress={() =>
@@ -138,9 +178,29 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingBottom: Spacing.six,
   },
-  hero: {
-    height: 320,
+  galleryWrap: {
+    position: 'relative',
     borderRadius: Radius.card,
+    overflow: 'hidden',
+  },
+  hero: {
+    height: 360,
+    borderRadius: Radius.card,
+  },
+  galleryCounter: {
+    position: 'absolute',
+    top: Spacing.two + 4,
+    right: Spacing.two + 4,
+    backgroundColor: 'rgba(20, 13, 10, 0.62)',
+    borderRadius: Radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  galleryCounterText: {
+    fontFamily: Fonts.rounded,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   header: {
     gap: Spacing.one,

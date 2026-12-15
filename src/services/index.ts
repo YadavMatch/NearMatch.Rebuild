@@ -22,6 +22,9 @@ import {
   forgetPushToken as supabaseForgetPushToken,
   uploadProfilePhoto as supabaseUploadPhoto,
   removeProfilePhoto as supabaseRemovePhoto,
+  addProfilePhoto as supabaseAddProfilePhoto,
+  removeProfilePhotoAt as supabaseRemoveProfilePhotoAt,
+  setPrimaryProfilePhoto as supabaseSetPrimaryProfilePhoto,
   subscribeToMyMessages as supabaseSubscribeMine,
   subscribeToConversation as supabaseSubscribe,
   fetchPromptCatalogue as supabaseFetchPrompts,
@@ -288,6 +291,30 @@ export async function removeProfilePhoto(): Promise<void> {
   if (isSupabaseConfigured && hasSupabaseSession()) {
     await supabaseRemovePhoto();
   }
+}
+
+/** Uploads an additional photo (up to 6 total) to the signed-in member's gallery. */
+export async function addProfilePhoto(base64: string, mimeType: string): Promise<string[]> {
+  if (!isSupabaseConfigured || !hasSupabaseSession()) {
+    throw new Error('Sign in to add photos.');
+  }
+  return supabaseAddProfilePhoto(base64, mimeType);
+}
+
+/** Removes the photo at `index` from the signed-in member's gallery. */
+export async function removeProfilePhotoAt(index: number): Promise<string[]> {
+  if (!isSupabaseConfigured || !hasSupabaseSession()) {
+    return [];
+  }
+  return supabaseRemoveProfilePhotoAt(index);
+}
+
+/** Moves the photo at `index` to slot 0 (primary cover photo). */
+export async function setPrimaryProfilePhoto(index: number): Promise<string[]> {
+  if (!isSupabaseConfigured || !hasSupabaseSession()) {
+    return [];
+  }
+  return supabaseSetPrimaryProfilePhoto(index);
 }
 
 /** Records this device's push token against the signed-in account. */

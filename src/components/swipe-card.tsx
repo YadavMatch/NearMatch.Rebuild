@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -59,6 +59,32 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
   const opacityOverride = useSharedValue(1);
+  const [photoIndex, setPhotoIndex] = useState(0);
+
+  const photos =
+    profile.photoUrls && profile.photoUrls.length > 0
+      ? profile.photoUrls
+      : profile.photoUrl
+        ? [profile.photoUrl]
+        : [];
+  const activePhotoUrl = photos[photoIndex] ?? profile.photoUrl ?? null;
+
+  useEffect(() => {
+    setPhotoIndex(0);
+  }, [profile.id]);
+
+  function stepPhoto(delta: -1 | 1) {
+    if (photos.length <= 1) {
+      return;
+    }
+    setPhotoIndex((cur) => {
+      const next = Math.max(0, Math.min(photos.length - 1, cur + delta));
+      if (next !== cur) {
+        Haptics.selectionAsync().catch(() => {});
+      }
+      return next;
+    });
+  }
 
   const commitDistance = width * COMMIT_FRACTION;
 
@@ -264,13 +290,31 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
         <View style={StyleSheet.absoluteFill}>
           <ProfilePhoto
             emoji={profile.emoji}
-            photoUrl={profile.photoUrl}
+            photoUrl={activePhotoUrl}
             name={profile.name}
             size={120}
-            style={[styles.fullPhoto, !profile.photoUrl && styles.emojiPortraitOffset]}
+            style={[styles.fullPhoto, !activePhotoUrl && styles.emojiPortraitOffset]}
             background={colors.photoBackground}
           />
         </View>
+
+        {/* Subtle left/right tap zones to flip through multi-photo galleries */}
+        {photos.length > 1 ? (
+          <View style={styles.photoTapLayer}>
+            <Pressable
+              onPress={() => stepPhoto(-1)}
+              accessibilityRole="button"
+              accessibilityLabel="Previous photo"
+              style={styles.photoTapHalf}
+            />
+            <Pressable
+              onPress={() => stepPhoto(1)}
+              accessibilityRole="button"
+              accessibilityLabel="Next photo"
+              style={styles.photoTapHalf}
+            />
+          </View>
+        ) : null}
 
         {/* Subtle directional ambient tint washes */}
         <Animated.View
@@ -296,8 +340,26 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
           pointerEvents="none"
         />
 
+        {/* Frosted story progress segments when the profile has 2+ photos */}
+        {photos.length > 1 ? (
+          <View style={styles.storyBarRow} pointerEvents="none">
+            {photos.map((url, idx) => (
+              <View
+                key={`${url}-${idx}`}
+                style={[
+                  styles.storySegment,
+                  {
+                    backgroundColor:
+                      idx === photoIndex ? '#FFFFFF' : 'rgba(255, 255, 255, 0.34)',
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        ) : null}
+
         {/* Top floating frosted metadata pills */}
-        <View style={styles.topRow} pointerEvents="none">
+        <View style={[styles.topRow, photos.length > 1 && styles.topRowWithStory]} pointerEvents="none">
           <View style={styles.glassPill}>
             <Text style={styles.pillEmoji} allowFontScaling={false}>
               📍
@@ -409,6 +471,35 @@ const styles = StyleSheet.create({
   },
   emojiPortraitOffset: {
     paddingBottom: 150,
+  },
+  photoTapLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 185,
+    flexDirection: 'row',
+    zIndex: 2,
+  },
+  photoTapHalf: {
+    flex: 1,
+  },
+  storyBarRow: {
+    position: 'absolute',
+    top: 10,
+    left: Spacing.three,
+    right: Spacing.three,
+    flexDirection: 'row',
+    gap: 5,
+    zIndex: 3,
+  },
+  storySegment: {
+    flex: 1,
+    height: 3,
+    borderRadius: Radius.pill,
+  },
+  topRowWithStory: {
+    top: Spacing.three + 8,
   },
   likeWash: {
     backgroundColor: '#D1674A',

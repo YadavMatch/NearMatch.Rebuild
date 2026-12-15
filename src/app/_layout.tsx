@@ -199,6 +199,7 @@ export default function RootLayout() {
             <Stack.Screen name="chat/[id]" options={{ title: '' }} />
             <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
             <Stack.Screen name="invite" options={{ title: 'Invite' }} />
+            <Stack.Screen name="about" options={{ title: 'About NearMatch' }} />
             <Stack.Screen name="legal/[doc]" options={{ title: '' }} />
             <Stack.Screen
               name="paywall"

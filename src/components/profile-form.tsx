@@ -13,6 +13,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -33,8 +34,9 @@ import { ageFromStoredDate } from '@/lib/age';
 import { choosePhoto } from '@/lib/photo';
 import {
   PLACEHOLDER_NAME,
-  removeProfilePhoto,
-  uploadProfilePhoto,
+  addProfilePhoto,
+  removeProfilePhotoAt,
+  setPrimaryProfilePhoto,
   fetchCurrentUser,
   fetchPromptCatalogue,
   saveMyPrompts,
@@ -52,6 +54,7 @@ const INTEREST_CHOICES = [
 ];
 
 const MAX_INTERESTS = 5;
+const MAX_PHOTOS = 6;
 const PROMPT_SLOTS = 3;
 
 export function ProfileForm({
@@ -90,8 +93,9 @@ export function ProfileForm({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const photoUrl = photoUrls[0] ?? null;
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -126,7 +130,13 @@ export function ProfileForm({
         if (me.emoji) {
           setEmoji(me.emoji);
         }
-        setPhotoUrl(me.photoUrl ?? null);
+        setPhotoUrls(
+          me.photoUrls && me.photoUrls.length > 0
+            ? me.photoUrls
+            : me.photoUrl
+              ? [me.photoUrl]
+              : [],
+        );
         setCatalogue(prompts);
         if (prompts.length > 0) {
           const existing = me.prompts ?? [];
@@ -159,9 +169,11 @@ export function ProfileForm({
     };
   }, [reloadKey]);
 
-  /** Uploads immediately rather than on save: a photo is its own action, and
-   *  holding megabytes in memory until the form is submitted helps nobody. */
+  /** Uploads immediately into the member's 6-slot private gallery. */
   async function pickPhoto() {
+    if (photoBusy || photoUrls.length >= MAX_PHOTOS) {
+      return;
+    }
     setPhotoBusy(true);
     setError(null);
     const choice = await choosePhoto();
@@ -176,9 +188,9 @@ export function ProfileForm({
       return;
     }
     try {
-      const nextUrl = await uploadProfilePhoto(choice.base64, choice.mimeType);
+      const nextUrls = await addProfilePhoto(choice.base64, choice.mimeType);
       if (mountedRef.current) {
-        setPhotoUrl(nextUrl);
+        setPhotoUrls(nextUrls);
       }
     } catch (e) {
       if (mountedRef.current) {
@@ -191,12 +203,12 @@ export function ProfileForm({
     }
   }
 
-  async function dropPhoto() {
+  async function dropPhotoAt(index: number) {
     setPhotoBusy(true);
     try {
-      await removeProfilePhoto();
+      const nextUrls = await removeProfilePhotoAt(index);
       if (mountedRef.current) {
-        setPhotoUrl(null);
+        setPhotoUrls(nextUrls);
       }
     } catch (e) {
       if (mountedRef.current) {
@@ -207,6 +219,55 @@ export function ProfileForm({
         setPhotoBusy(false);
       }
     }
+  }
+
+  async function promotePhotoAt(index: number) {
+    setPhotoBusy(true);
+    try {
+      const nextUrls = await setPrimaryProfilePhoto(index);
+      if (mountedRef.current) {
+        setPhotoUrls(nextUrls);
+      }
+    } catch (e) {
+      if (mountedRef.current) {
+        setError(e instanceof Error ? e.message : 'Could not update main photo.');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setPhotoBusy(false);
+      }
+    }
+  }
+
+  function managePhotoSlot(index: number) {
+    if (photoBusy) {
+      return;
+    }
+    const buttons: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [];
+    if (index > 0) {
+      buttons.push({
+        text: 'Make main photo',
+        onPress: () => {
+          promotePhotoAt(index).catch(() => {});
+        },
+      });
+    }
+    buttons.push({
+      text: 'Remove photo',
+      style: 'destructive',
+      onPress: () => {
+        dropPhotoAt(index).catch(() => {});
+      },
+    });
+    buttons.push({ text: 'Cancel', style: 'cancel' });
+
+    Alert.alert(
+      index === 0 ? 'Main photo' : `Photo ${index + 1}`,
+      index === 0
+        ? 'This is the first photo people see on your card.'
+        : 'Promote this photo to your cover or remove it.',
+      buttons,
+    );
   }
 
   function toggleInterest(label: string) {
@@ -321,43 +382,68 @@ export function ProfileForm({
         keyboardDismissMode="on-drag">
         {header}
 
-      <Section title="HOW YOU APPEAR">
-        <View style={styles.photoRow}>
-          <ProfilePhoto emoji={emoji} photoUrl={photoUrl} name={name || '?'} size={44} style={styles.photo} />
-          <View style={styles.photoActions}>
-            <PressableScale
-              onPress={() => {
-                pickPhoto().catch(() => {});
-              }}
-              disabled={photoBusy}
-              accessibilityRole="button"
-              accessibilityLabel={photoUrl ? 'Change your photo' : 'Add a photo'}
-              accessibilityState={{ disabled: photoBusy }}
-              style={[styles.photoButton, { backgroundColor: theme.accent, opacity: photoBusy ? 0.6 : 1 }]}>
-              {photoBusy ? (
-                <ActivityIndicator color={theme.onAccent} />
-              ) : (
-                <ThemedText type="smallBold" style={{ color: theme.onAccent }}>
-                  {photoUrl ? 'Change photo' : 'Add a photo'}
-                </ThemedText>
-              )}
-            </PressableScale>
-            {photoUrl ? (
+      <Section title={`YOUR PHOTOS (${photoUrls.length}/${MAX_PHOTOS})`}>
+        <View style={styles.photoGrid}>
+          {Array.from({ length: MAX_PHOTOS }, (_, idx) => {
+            const url = photoUrls[idx];
+            if (url) {
+              return (
+                <PressableScale
+                  key={`photo-${idx}`}
+                  onPress={() => managePhotoSlot(idx)}
+                  disabled={photoBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel={idx === 0 ? 'Manage main photo' : `Manage photo ${idx + 1}`}
+                  style={[styles.photoTile, { borderColor: idx === 0 ? theme.accent : theme.border }]}>
+                  <ProfilePhoto emoji={emoji} photoUrl={url} name={name || '?'} size={44} style={styles.photoTileImage} />
+                  {idx === 0 ? (
+                    <View style={[styles.mainBadge, { backgroundColor: theme.accent }]}>
+                      <ThemedText style={[styles.mainBadgeText, { color: theme.onAccent }]}>
+                        Main
+                      </ThemedText>
+                    </View>
+                  ) : null}
+                </PressableScale>
+              );
+            }
+            const isNextSlot = idx === photoUrls.length;
+            return (
               <PressableScale
+                key={`empty-${idx}`}
                 onPress={() => {
-                  dropPhoto().catch(() => {});
+                  pickPhoto().catch(() => {});
                 }}
                 disabled={photoBusy}
                 accessibilityRole="button"
-                accessibilityLabel="Remove your photo"
-                style={styles.photoRemove}>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                  Remove
-                </ThemedText>
+                accessibilityLabel={`Add photo ${idx + 1}`}
+                style={[
+                  styles.photoTile,
+                  styles.photoTileEmpty,
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: isNextSlot ? theme.accent : theme.border,
+                    opacity: photoBusy ? 0.55 : 1,
+                  },
+                ]}>
+                {photoBusy && isNextSlot ? (
+                  <ActivityIndicator color={theme.accent} />
+                ) : (
+                  <>
+                    <ThemedText style={[styles.addPlus, { color: isNextSlot ? theme.accent : theme.textSecondary }]}>
+                      +
+                    </ThemedText>
+                    <ThemedText style={[styles.addCaption, { color: theme.textSecondary }]}>
+                      {idx === 0 ? 'Main' : 'Add'}
+                    </ThemedText>
+                  </>
+                )}
               </PressableScale>
-            ) : null}
-          </View>
+            );
+          })}
         </View>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          Add up to {MAX_PHOTOS} photos. Tap any photo to set it as Main or remove it.
+        </ThemedText>
 
         <View style={styles.emojiRow}>
           {EMOJI_CHOICES.map((choice) => (
@@ -587,17 +673,53 @@ const styles = StyleSheet.create({
   },
   readonly: { justifyContent: 'center' },
   bio: { minHeight: 110, textAlignVertical: 'top' },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  photo: { width: 96, height: 96, borderRadius: Radius.lg },
-  photoActions: { gap: Spacing.one, flex: 1 },
-  photoButton: {
-    minHeight: 44,
-    borderRadius: Radius.pill,
+  photoGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  photoTile: {
+    width: '31%',
+    aspectRatio: 0.78,
+    borderRadius: Radius.lg,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  photoTileImage: {
+    width: '100%',
+    height: '100%',
+  },
+  photoTileEmpty: {
+    borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.three,
+    gap: 2,
   },
-  photoRemove: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
+  addPlus: {
+    fontFamily: Fonts.rounded,
+    fontSize: 28,
+    lineHeight: 30,
+    fontWeight: '600',
+  },
+  addCaption: {
+    fontFamily: Fonts.rounded,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  mainBadge: {
+    position: 'absolute',
+    left: 6,
+    bottom: 6,
+    borderRadius: Radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  mainBadgeText: {
+    fontFamily: Fonts.rounded,
+    fontSize: 10,
+    fontWeight: '700',
+  },
   emojiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   emoji: {
     width: 52,

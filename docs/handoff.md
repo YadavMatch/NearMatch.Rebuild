@@ -6,7 +6,15 @@ find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
-## Latest Update (15 December 2026)
+## Latest Update (16 December 2026)
+
+- **Multi-Photo Profiles (`0022`), Story Carousel, About/Founder Screen & `v1.2.0` Readiness (`feature/storekit-subscriptions`, 16 Dec 2026, 2:12 AM IST):**
+  - **Live Supabase Migration `0022` (`supabase/migrations/0022_multi_photos.sql` — APPLIED LIVE & VERIFIED):** Added `profiles.photo_paths text[]` (`<= 6` constraint, backfilled legacy `photo_path`, explicit `grant update (photo_paths) to authenticated`; verified `auth_can_update_photo_paths: true`, `max_six_constraint: 1`, `tables_without_rls: 0`).
+  - **6-Photo Gallery & Story UX:** Added `addProfilePhoto`, `removeProfilePhotoAt`, `setPrimaryProfilePhoto`, and batch `galleryPathsFor` signing in `src/services/supabase-service.ts` (zero change to `discover_feed()` signature); rebuilt photo uploader in `src/components/profile-form.tsx` as a 3×2 grid; added frosted story progress bars + left/right tap cycling in `src/components/swipe-card.tsx`; upgraded `src/app/profile/[id].tsx` with a horizontal paged gallery (`1 / N`).
+  - **About NearMatch & Founder Screen:** Created `src/app/about.tsx` (linked from Settings → ABOUT) with version readout, India mission/DPDP safety promise, and **Avnish Yadav · Founder & Director** card opening `https://nearmatch-admin.vercel.app/director`.
+  - **Release Readiness:** Bumped `app.json` `"version"` to `"1.2.0"` on `feature/storekit-subscriptions` (`main` remains `1.1.0` untouched until Apple approves `1.1.0 (14)`). Verified `tsc --noEmit` (`0` errors), `./node_modules/.bin/eslint src/` (`0` errors/warnings), and clean iOS Hermes bundle export.
+
+## Earlier Update (15 December 2026)
 
 - **Connected Backend Features + Editorial Luxury Swipe Upgrade on `feature/storekit-subscriptions` (15 Dec 2026, 10:35 AM IST):**
   - **End-to-End Audit & Fixes (15 Dec 2026, 6:17 PM IST):**

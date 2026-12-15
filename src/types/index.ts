@@ -36,6 +36,8 @@ export type Profile = {
    * working and is useless to anyone without an account.
    */
   photoUrl?: string | null;
+  /** Up to 6 signed photo URLs ordered with primary cover photo first. */
+  photoUrls?: string[];
   /** Identity-verified. Shown as a teal check beside the name. */
   verified: boolean;
   bio: string;
@@ -52,6 +54,7 @@ export type CurrentUser = {
   location: string;
   emoji: string;
   photoUrl?: string | null;
+  photoUrls?: string[];
   verified: boolean;
   bio: string;
   interests: string[];

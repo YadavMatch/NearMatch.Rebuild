@@ -257,6 +257,15 @@ export default function SettingsScreen() {
             />
           </SettingsSection>
 
+          <SettingsSection title="ABOUT">
+            <SettingsRow
+              emoji="✨"
+              label={`About ${APP_NAME} & Founder`}
+              onPress={() => router.push('/about')}
+              last
+            />
+          </SettingsSection>
+
           <SettingsSection title="PRIVACY & LEGAL">
             <SettingsRow
               emoji="🔒"
