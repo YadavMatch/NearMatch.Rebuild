@@ -23,18 +23,18 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
-function getIstTimeParts(now = new Date()): { hour: number; minute: number; hhmm: string; day: number } {
+function getIstTimeParts(now = new Date()): {
+  hour: number;
+  minute: number;
+  hhmm: string;
+  day: number;
+} {
   const istMs = now.getTime() + 5.5 * 60 * 60 * 1000;
   const ist = new Date(istMs);
   const hour = ist.getUTCHours();
   const minute = ist.getUTCMinutes();
   const hhmm = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
   return { hour, minute, hhmm, day: ist.getUTCDay() };
-}
-
-function isQuietHoursIst(hour: number, minute: number): boolean {
-  const mins = hour * 60 + minute;
-  return mins < 9 * 60 || mins >= 22 * 60 + 30;
 }
 
 function vibeForIstHour(hour: number, day: number): string {
@@ -61,7 +61,9 @@ Deno.serve(async (req) => {
 
   // Strictly require service_role bearer token (never callable by anonymous/regular app users).
   const authHeader = req.headers.get('Authorization');
-  if (authHeader !== `Bearer ${serviceKey}`) {
+  const dispatchSecret = Deno.env.get('PUSH_DISPATCH_SECRET');
+  const trusted = dispatchSecret && req.headers.get('x-dispatch-secret') === dispatchSecret;
+  if (!trusted && authHeader !== `Bearer ${serviceKey}`) {
     return json(401, { error: 'Unauthorized — service_role authorization required.' });
   }
 
@@ -70,55 +72,35 @@ Deno.serve(async (req) => {
   });
 
   const payload = (await req.json().catch(() => ({}))) as {
-    mode?: 'scheduled' | 'send_now';
+    mode?: 'send_now' | 'preview';
     campaignId?: string;
     title?: string;
     body?: string;
-    audience?: 'all' | 'free' | 'premium' | 'inactive_3d';
-    bypassQuietHours?: boolean;
+    audience?: string;
   };
-
-  const mode = payload.mode ?? 'scheduled';
+  // Scheduled dispatch is handled exclusively by pg_cron.
+  if (!['send_now', 'preview'].includes(payload.mode ?? '') || !payload.campaignId) {
+    return json(400, { error: 'Choose a campaign and manual action.' });
+  }
   const ist = getIstTimeParts();
-
-  if (mode === 'scheduled' && !payload.bypassQuietHours && isQuietHoursIst(ist.hour, ist.minute)) {
-    return json(200, { skipped: true, reason: 'quiet_hours_ist', istTime: ist.hhmm });
-  }
-
-  // Load opted-in active tokens (excluding deleted profiles & opted-out users).
-  const { data: tokensData, error: tokensErr } = await admin
-    .from('push_tokens')
-    .select('user_id, token');
-
-  if (tokensErr) {
-    return json(500, { error: tokensErr.message });
-  }
-
-  const allTokens = (tokensData ?? []) as Array<{ user_id: string; token: string }>;
-  const { data: privateOptIns } = await admin
-    .from('profiles_private')
-    .select('id, push_marketing_opt_in');
-  const { data: activeProfiles } = await admin
-    .from('profiles')
-    .select('id, deleted_at, last_active_at');
-
-  const optedOut = new Set<string>();
-  for (const row of (privateOptIns ?? []) as Array<{ id: string; push_marketing_opt_in?: boolean }>) {
-    if (row.push_marketing_opt_in === false) optedOut.add(row.id);
-  }
-  const activeUserIds = new Set<string>();
-  for (const p of (activeProfiles ?? []) as Array<{ id: string; deleted_at: string | null }>) {
-    if (!p.deleted_at) activeUserIds.add(p.id);
-  }
-
-  const eligibleTokens = Array.from(
-    new Set(
-      allTokens
-        .filter((t) => activeUserIds.has(t.user_id) && !optedOut.has(t.user_id))
-        .map((t) => t.token)
-        .filter((t) => t.startsWith('ExponentPushToken[') || t.startsWith('ExpoPushToken[')),
-    ),
-  );
+  const { data: selected, error: selectionError } = await admin
+    .from('push_campaigns')
+    .select('id, audience, rotate_index, total_sent')
+    .eq('id', payload.campaignId)
+    .single();
+  if (selectionError || !selected) return json(404, { error: 'Campaign unavailable' });
+  const segment = payload.audience ?? selected.audience;
+  if (!['free', 'premium', 'inactive_3d', 'all'].includes(segment))
+    return json(400, { error: 'Invalid audience' });
+  const targets = await admin.rpc('admin_push_targets', { segment });
+  if (targets.error || !Array.isArray(targets.data))
+    return json(503, { error: 'Could not load recipients' });
+  const eligibleTokens = targets.data as string[];
+  if (payload.mode === 'preview')
+    return json(200, { recipients: eligibleTokens.length, audience: segment });
+  if (!eligibleTokens.length) return json(409, { error: 'No eligible recipients' });
+  if (!!payload.title?.trim() !== !!payload.body?.trim())
+    return json(400, { error: 'Provide both title and body.' });
 
   // Pick message title & body
   let chosenTitle = payload.title?.trim() || '';
@@ -127,26 +109,7 @@ Deno.serve(async (req) => {
   let templateId: string | null = null;
 
   if (!chosenTitle || !chosenBody) {
-    const { data: campaigns } = await admin
-      .from('push_campaigns')
-      .select('*')
-      .eq('active', true)
-      .order('created_at', { ascending: true });
-
-    const campaign = ((campaigns ?? []) as Array<{
-      id: string;
-      rotate_index: number;
-      total_sent: number;
-    }>)[0];
-
-    if (!campaign && mode === 'scheduled') {
-      return json(200, { skipped: true, reason: 'no_active_campaigns' });
-    }
-
-    if (campaign) {
-      campaignId = campaign.id;
-    }
-
+    const campaign = selected;
     const { data: templates } = await admin
       .from('push_templates')
       .select('*')
@@ -162,7 +125,7 @@ Deno.serve(async (req) => {
     }>;
 
     if (list.length === 0) {
-      return json(200, { skipped: true, reason: 'no_active_templates' });
+      return json(409, { error: 'No active templates' });
     }
 
     const targetVibe = vibeForIstHour(ist.hour, ist.day);
@@ -221,7 +184,10 @@ Deno.serve(async (req) => {
         failed += chunk.length;
         errors.push(`Expo Push HTTP ${res.status}`);
       } else {
-        const result = (await res.json()) as { data?: Array<{ status?: string; message?: string }> };
+        const result = (await res.json()) as {
+          data?: Array<{ status?: string; message?: string }>;
+        };
+        failed += Math.max(0, chunk.length - (result.data?.length ?? 0));
         for (const ticket of result.data ?? []) {
           if (ticket.status === 'ok') {
             delivered += 1;

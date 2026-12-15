@@ -23,6 +23,10 @@ import type { Profile } from '@/types';
 
 export default function ProfileDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <ProfileDetail key={id} id={id} />;
+}
+
+function ProfileDetail({ id }: { id: string }) {
   const router = useRouter();
   const theme = useTheme();
   const { width } = useWindowDimensions();
@@ -32,8 +36,6 @@ export default function ProfileDetailScreen() {
 
   useEffect(() => {
     let cancelled = false;
-    setActivePhotoIndex(0);
-
     fetchProfile(id)
       .then((result) => {
         if (!cancelled) {

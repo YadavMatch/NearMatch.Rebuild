@@ -364,3 +364,16 @@ The owner's standing rules are in their preferences and they matter:
 - **run the checks and quote the output.** Do not report something as working
   that you have not seen pass. This file tries to hold to that: where
   something is unverified it says so.
+
+### 2026-12-16 · feature/storekit-subscriptions
+
+Apple 1.1.0 stays in review. The 1.2.0 client changes are prepared on this branch only. No new binary or OTA was published. Profile detail remounts per member, plan loading follows the member ID, and the client refreshes public configuration on foreground and database changes.
+
+Production backend flow after applying 0023–0027 (requires the admin portal's 0017 tables)
+
+- Admin → service-role reads and moderated writes → action history. Mobile clients read only public configuration columns. Configuration and history are written atomically.
+- Manual push preview or dispatch → push-dispatcher → admin_push_targets. Scheduled dispatch → pg_cron → the same target selector → Expo → ticket reconciliation. Provider acceptance does not prove delivery. The server and Edge Function share PUSH_DISPATCH_SECRET.
+- RevenueCat → authenticated webhook → apply_billing_event → deduplicated receipt, ledger and entitlement transaction. Sandbox sales are excluded from INR totals. Account deletion preserves anonymous aggregate sales.
+- Database health checks run every 15 minutes. The admin project runs a daily audit and Apple report sync.
+
+Verified typecheck, lint, Expo Doctor 20/20, dependency check, workflow validation and iOS Hermes export. SQL tests under supabase/tests roll back their fixtures. Production previews passed for all four audiences. Still pending real purchase and device delivery tests, mobile release, and authenticated device QA.

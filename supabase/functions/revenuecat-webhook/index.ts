@@ -17,17 +17,12 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-/** Fallback INR catalog prices matching NearMatch App Store Connect tiers. */
-const PRODUCT_INR_FALLBACK: Record<string, number> = {
-  'nearmatch.premium.weekly': 499,
-  'nearmatch.premium.monthly': 999,
-  'nearmatch.premium.quarterly': 1999,
-};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type RevenueCatEvent = {
+  id?: string;
+  event_timestamp_ms?: number;
+  environment?: string;
   type?: string;
   app_user_id?: string;
   original_app_user_id?: string;
@@ -76,22 +71,6 @@ function normalizeStore(raw: string | null | undefined): string {
     default:
       return 'apple';
   }
-}
-
-function resolveAmountInr(event: RevenueCatEvent, isRevenueEvent: boolean): number {
-  if (!isRevenueEvent) {
-    return 0;
-  }
-  if (
-    (event.currency ?? '').toUpperCase() === 'INR' &&
-    typeof event.price_in_purchased_currency === 'number' &&
-    Number.isFinite(event.price_in_purchased_currency) &&
-    event.price_in_purchased_currency !== 0
-  ) {
-    return Math.abs(Math.round(event.price_in_purchased_currency * 100) / 100);
-  }
-  const productId = event.product_id ?? '';
-  return PRODUCT_INR_FALLBACK[productId] ?? 0;
 }
 
 function toIso(ms: number | null | undefined, fallbackNow = false): string | null {
@@ -181,7 +160,8 @@ Deno.serve(async (req) => {
     eventType === 'SUBSCRIPTION_EXTENDED'
   ) {
     shouldGrant = true;
-    ledgerEventType = 'started';
+    if (['INITIAL_PURCHASE', 'NON_RENEWING_PURCHASE'].includes(eventType))
+      ledgerEventType = 'started';
   } else if (eventType === 'RENEWAL') {
     shouldGrant = true;
     ledgerEventType = 'renewed';
@@ -198,53 +178,31 @@ Deno.serve(async (req) => {
     return json(200, { ok: true, ignored: eventType });
   }
 
-  if (shouldGrant) {
-    const { error } = await admin.rpc('grant_premium', {
-      target: userId,
-      expires: expiresAt,
-      store_name: store,
-      transaction_id: transactionId,
-    });
-    if (error) {
-      console.error('grant_premium failed', error);
-      return json(500, { error: 'Failed to grant premium entitlement.' });
-    }
-  } else if (shouldRevoke) {
-    const { error } = await admin.rpc('revoke_premium', { target: userId });
-    if (error) {
-      console.error('revoke_premium failed', error);
-      return json(500, { error: 'Failed to revoke premium entitlement.' });
-    }
-  }
-
-  if (ledgerEventType) {
-    const isRevenueEvent =
-      ledgerEventType === 'started' ||
-      ledgerEventType === 'renewed' ||
-      ledgerEventType === 'refunded';
-    const amountInr = resolveAmountInr(event, isRevenueEvent);
-
-    const { error: ledgerError } = await admin.from('subscription_events').insert({
+  if (!event.id) return json(400, { error: 'Missing provider event ID' });
+  const isRevenueEvent =
+    ledgerEventType === 'started' ||
+    ledgerEventType === 'renewed' ||
+    ledgerEventType === 'refunded';
+  const currency = event.currency?.toUpperCase() ?? null;
+  const amount = isRevenueEvent ? Math.abs(event.price_in_purchased_currency ?? 0) : 0;
+  const { data, error } = await admin.rpc('apply_billing_event', {
+    payload: {
+      operation: shouldGrant ? 'grant' : shouldRevoke ? 'revoke' : 'log',
+      provider_event_id: event.id,
+      event_time: toIso(event.event_timestamp_ms, true),
+      environment: event.environment,
       user_id: userId,
       event_type: ledgerEventType,
       plan_id: planId,
-      amount_inr: amountInr,
+      amount_inr: currency === 'INR' ? amount : 0,
+      currency,
+      original_amount: amount,
       started_at: startedAt,
       expires_at: expiresAt,
       store,
       transaction_id: transactionId,
-    });
-
-    if (ledgerError) {
-      // Do not fail the entitlement update if the user profile was deleted or ledger insert failed.
-      console.error('subscription_events insert failed', ledgerError);
-    }
-  }
-
-  return json(200, {
-    ok: true,
-    userId,
-    action: shouldGrant ? 'granted' : shouldRevoke ? 'revoked' : 'logged',
-    ledgerEventType,
+    },
   });
+  if (error) return json(500, { error: 'Unable to record subscription event' });
+  return json(200, { ok: true, action: data, ledgerEventType });
 });

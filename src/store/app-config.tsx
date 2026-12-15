@@ -104,7 +104,13 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshConfig().catch(() => {});
+    const initial = setTimeout(() => void refreshConfig(), 0);
+    const channel = isSupabaseConfigured
+      ? supabase().channel('app-config-live').on('postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'app_config' },
+          () => void refreshConfig(),
+        ).subscribe()
+      : null;
 
     const sub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
       if (nextState === 'active') {
@@ -112,6 +118,8 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       }
     });
     return () => {
+      clearTimeout(initial);
+      if (channel) void supabase().removeChannel(channel);
       sub.remove();
     };
   }, [refreshConfig]);

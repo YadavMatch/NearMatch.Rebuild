@@ -46,6 +46,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'purchase' | 'restore' | null>(null);
 
+  const memberId = user?.id;
   const loadPlans = useCallback(async () => {
     if (!isPurchasesConfigured) {
       setLoading(false);
@@ -54,7 +55,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
     setLoading(true);
     setLoadError(null);
     try {
-      const next = await fetchPremiumPlans(user?.id);
+      const next = await fetchPremiumPlans(memberId);
       setPlans(next);
       if (next.length > 0) {
         const preferred =
@@ -70,10 +71,11 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [memberId]);
 
   useEffect(() => {
-    loadPlans().catch(() => {});
+    const task = setTimeout(() => void loadPlans(), 0);
+    return () => clearTimeout(task);
   }, [loadPlans]);
 
   const selectedPlan = plans.find((p) => p.productId === selectedId) ?? plans[0] ?? null;
