@@ -8,6 +8,9 @@ If you change something listed here, update this file in the same commit.
 
 ## Latest Update (16 December 2026)
 
+- **RevenueCat Webhook Live `200 OK` End-to-End Verified (`feature/storekit-subscriptions`, 16 Dec 2026, 3:30 AM IST):**
+  - Triggered **Send Test Event** directly inside RevenueCat (`Supabase_Webhook`, `Active`, `Both Production and Sandbox`) against `https://gsogrvpstliezlurjsvf.supabase.co/functions/v1/revenuecat-webhook`.
+  - Observed **`Response 200`** with body `{"ok":true,"ignored":"TEST"}` (Deno Execution ID `cfef13e9-431b-4d75-bb08-c2322d890c11`) AND verified **`POST | 200 | https://gsogrvpstliezlurjsvf.supabase.co/functions/v1/revenuecat-webhook`** at `2026-12-15T22:00:27.392Z` in live Supabase `function_edge_logs` (confirming shared Bearer auth matches `REVENUECAT_WEBHOOK_SECRET` end-to-end while unauthenticated probes remain locked at `401`).
 - **Multi-Photo Profiles (`0022`), Story Carousel, About/Founder Screen & `v1.2.0` Readiness (`feature/storekit-subscriptions`, 16 Dec 2026, 2:12 AM IST):**
   - **Live Supabase Migration `0022` (`supabase/migrations/0022_multi_photos.sql` — APPLIED LIVE & VERIFIED):** Added `profiles.photo_paths text[]` (`<= 6` constraint, backfilled legacy `photo_path`, explicit `grant update (photo_paths) to authenticated`; verified `auth_can_update_photo_paths: true`, `max_six_constraint: 1`, `tables_without_rls: 0`).
   - **6-Photo Gallery & Story UX:** Added `addProfilePhoto`, `removeProfilePhotoAt`, `setPrimaryProfilePhoto`, and batch `galleryPathsFor` signing in `src/services/supabase-service.ts` (zero change to `discover_feed()` signature); rebuilt photo uploader in `src/components/profile-form.tsx` as a 3×2 grid; added frosted story progress bars + left/right tap cycling in `src/components/swipe-card.tsx`; upgraded `src/app/profile/[id].tsx` with a horizontal paged gallery (`1 / N`).
