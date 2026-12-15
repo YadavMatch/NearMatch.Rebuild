@@ -267,7 +267,7 @@ export const SwipeCard = forwardRef<SwipeCardHandle, Props>(function SwipeCard(
             photoUrl={profile.photoUrl}
             name={profile.name}
             size={120}
-            style={styles.fullPhoto}
+            style={[styles.fullPhoto, !profile.photoUrl && styles.emojiPortraitOffset]}
             background={colors.photoBackground}
           />
         </View>
@@ -406,6 +406,9 @@ const styles = StyleSheet.create({
   fullPhoto: {
     width: '100%',
     height: '100%',
+  },
+  emojiPortraitOffset: {
+    paddingBottom: 150,
   },
   likeWash: {
     backgroundColor: '#D1674A',

@@ -9,7 +9,7 @@ import { APP_NAME } from '@/constants/app';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isPurchasesConfigured } from '@/lib/purchases';
-import { FREE_DAILY_LIKES } from '@/types';
+import { useAppConfig } from '@/store/app-config';
 
 /**
  * Shown when a member reaches the daily like cap.
@@ -17,6 +17,8 @@ import { FREE_DAILY_LIKES } from '@/types';
 export default function PaywallScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { config } = useAppConfig();
+  const dailyLikeCap = config.dailyLikeCap;
   const [resetsIn, setResetsIn] = useState(() => timeUntilMidnight());
 
   // The countdown is the honest part of the message: the likes come back at
@@ -41,8 +43,8 @@ export default function PaywallScreen() {
 
       <ThemedText style={[styles.body, { color: theme.textSecondary }]}>
         {isPurchasesConfigured
-          ? `Free accounts get ${FREE_DAILY_LIKES} likes a day (resets in ${resetsIn}). Upgrade to ${APP_NAME} Premium for unlimited likes.`
-          : `You get ${FREE_DAILY_LIKES} likes a day so every match stays intentional. Yours come back in ${resetsIn}.`}
+          ? `Free accounts get ${dailyLikeCap} likes a day (resets in ${resetsIn}). Upgrade to ${APP_NAME} Premium for unlimited likes.`
+          : `You get ${dailyLikeCap} likes a day so every match stays intentional. Yours come back in ${resetsIn}.`}
       </ThemedText>
 
       {isPurchasesConfigured ? (
