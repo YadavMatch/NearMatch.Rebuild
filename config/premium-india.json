@@ -1,0 +1,28 @@
+{
+  "currency": "INR",
+  "region": "IN",
+  "entitlement": "premium",
+  "plans": [
+    {
+      "id": "weekly",
+      "period": "P1W",
+      "price": 499,
+      "iosProduct": "nearmatch.premium.weekly",
+      "androidProduct": "nearmatch.premium.weekly:weekly"
+    },
+    {
+      "id": "monthly",
+      "period": "P1M",
+      "price": 999,
+      "iosProduct": "nearmatch.premium.monthly",
+      "androidProduct": "nearmatch.premium.monthly:monthly"
+    },
+    {
+      "id": "two-month",
+      "period": "P2M",
+      "price": 1499,
+      "iosProduct": "nearmatch.premium.twomonth",
+      "androidProduct": "nearmatch.premium.twomonth:two-month"
+    }
+  ]
+}
