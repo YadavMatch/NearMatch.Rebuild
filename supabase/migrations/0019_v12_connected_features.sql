@@ -22,6 +22,10 @@ alter table public.profiles
   add column if not exists gender text
     check (gender in ('woman', 'man', 'nonbinary'));
 
+-- 0001 revoked table-wide UPDATE on profiles and granted it column by column,
+-- so authenticated members need explicit column-level UPDATE on `gender`.
+grant update (gender) on public.profiles to authenticated;
+
 alter table public.profiles_private
   add column if not exists interested_in text not null default 'everyone'
     check (interested_in in ('everyone', 'women', 'men', 'nonbinary'));
@@ -279,7 +283,16 @@ begin
 end;
 $$;
 
-revoke execute on function public.log_mobile_event(text, text, text) from public;
-grant  execute on function public.log_mobile_event(text, text, text) to anon, authenticated;
+revoke execute on function public.log_mobile_event(text, text, text) from public, anon;
+grant  execute on function public.log_mobile_event(text, text, text) to authenticated;
+
+-- Covering indexes for push_deliveries FKs & duplicate matches index cleanup.
+create index if not exists push_deliveries_campaign_id_idx
+  on public.push_deliveries (campaign_id);
+
+create index if not exists push_deliveries_template_id_idx
+  on public.push_deliveries (template_id);
+
+drop index if exists public.idx_matches_user_b_fk;
 
 commit;
