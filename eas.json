@@ -20,6 +20,21 @@
       "env": {
         "EXPO_APPLE_TEAM_ID": "KP5Y9FLN2S"
       }
+    },
+    "android-preview": {
+      "distribution": "internal",
+      "channel": "android-preview",
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "android-production": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "channel": "android-production",
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
