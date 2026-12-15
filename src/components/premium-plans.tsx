@@ -8,7 +8,7 @@
 
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
@@ -37,7 +37,7 @@ type PremiumPlansProps = {
 export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps) {
   const theme = useTheme();
   const router = useRouter();
-  const { user, enabled: authEnabled } = useAuth();
+  const { user } = useAuth();
   const { state, setPremium, refreshEntitlement } = useDecisions();
 
   const [plans, setPlans] = useState<PremiumPlanOption[]>([]);
@@ -63,7 +63,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
           next.some((p) => p.productId === prev) ? prev : preferred.productId,
         );
       } else {
-        setLoadError('Plans are currently unavailable from the App Store. Please try again.');
+        setLoadError('Subscription plans are currently unavailable. Please try again.');
       }
     } catch {
       setLoadError('Could not load subscription plans. Check your connection and try again.');
@@ -82,7 +82,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
     if (!selectedPlan || busy) {
       return;
     }
-    if (authEnabled && !user) {
+    if (!user) {
       Alert.alert(
         'Sign in to subscribe',
         `Please sign in or create your ${APP_NAME} account first so your Premium membership stays linked to your profile.`,
@@ -124,7 +124,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
     if (busy) {
       return;
     }
-    if (authEnabled && !user) {
+    if (!user) {
       Alert.alert(
         'Sign in to restore',
         `Sign in to your ${APP_NAME} account first to restore your membership.`,
@@ -152,7 +152,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
       } else {
         Alert.alert(
           'No active subscription found',
-          'We did not find an active Premium subscription for this Apple ID.',
+          'We did not find an active Premium subscription for this store account.',
         );
       }
     } finally {
@@ -209,7 +209,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
         <View style={[styles.loadingBox, { backgroundColor: theme.backgroundElement }]}>
           <ActivityIndicator color={theme.accent} />
           <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-            Loading App Store plans…
+            Loading subscription plans…
           </ThemedText>
         </View>
       ) : loadError ? (
@@ -324,9 +324,9 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
           </Pressable>
 
           <ThemedText style={[styles.disclosure, { color: theme.textSecondary }]}>
-            Payment is charged to your Apple ID account at confirmation of purchase. Subscriptions
-            automatically renew unless auto-renew is turned off at least 24 hours before the end of
-            the current period. Manage or cancel anytime in your App Store Account Settings.
+            {Platform.OS === 'android'
+              ? 'Payment is charged to your Google Play account at confirmation. Subscriptions renew automatically unless cancelled before renewal. Manage or cancel in Google Play subscriptions.'
+              : 'Payment is charged to your Apple ID at confirmation. Subscriptions renew automatically unless auto-renew is turned off at least 24 hours before the end of the current period. Manage or cancel in App Store Account Settings.'}
           </ThemedText>
 
           <View style={styles.legalRow}>
