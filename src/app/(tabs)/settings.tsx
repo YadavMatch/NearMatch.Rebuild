@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DiscoveryFiltersSection } from '@/components/discovery-filters';
 import { DiscoveryRangeSection } from '@/components/discovery-range';
 import { SettingsRow, SettingsSection } from '@/components/settings-row';
 import { ThemedText } from '@/components/themed-text';
@@ -12,7 +13,12 @@ import { useTheme } from '@/hooks/use-theme';
 import { captureLocation } from '@/lib/location';
 import { isPurchasesConfigured } from '@/lib/purchases';
 import { registerForPush } from '@/lib/push';
-import { deleteMyProfile, withdrawConsent } from '@/services';
+import {
+  deleteMyProfile,
+  fetchDiscoveryPreferences,
+  savePushMarketingOptIn,
+  withdrawConsent,
+} from '@/services';
 import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
@@ -23,6 +29,40 @@ export default function SettingsScreen() {
   const { user, enabled: authEnabled, signOut } = useAuth();
   const [deleting, setDeleting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [funNudgesOn, setFunNudgesOn] = useState(true);
+  const [savingNudges, setSavingNudges] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      return;
+    }
+    let cancelled = false;
+    fetchDiscoveryPreferences()
+      .then((prefs) => {
+        if (!cancelled) {
+          setFunNudgesOn(prefs.pushMarketingOptIn);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  function toggleFunNudges(next: boolean) {
+    if (savingNudges) {
+      return;
+    }
+    const prev = funNudgesOn;
+    setFunNudgesOn(next);
+    setSavingNudges(true);
+    savePushMarketingOptIn(next)
+      .catch(() => {
+        setFunNudgesOn(prev);
+        Alert.alert('Could not save preference', 'Please check your connection and try again.');
+      })
+      .finally(() => setSavingNudges(false));
+  }
 
   function confirmWithdrawConsent() {
     if (withdrawing) {
@@ -160,14 +200,29 @@ export default function SettingsScreen() {
                     })
                     .catch(() => {});
                 }}
-                last
               />
+              <View style={[styles.toggleRow, { borderTopColor: theme.border }]}>
+                <View style={styles.toggleText}>
+                  <ThemedText style={styles.toggleTitle}>✨ Fun nudges &amp; offers</ThemedText>
+                  <ThemedText style={[styles.toggleSubtitle, { color: theme.textSecondary }]}>
+                    Playful daily reminders &amp; special offers. Message alerts stay separate.
+                  </ThemedText>
+                </View>
+                <Switch
+                  value={funNudgesOn}
+                  disabled={savingNudges}
+                  onValueChange={toggleFunNudges}
+                  trackColor={{ false: theme.border, true: theme.accent }}
+                  accessibilityLabel="Toggle fun nudges and offers notifications"
+                />
+              </View>
             </SettingsSection>
           ) : null}
 
           {user ? (
             <SettingsSection title="DISCOVERY">
               <DiscoveryRangeSection />
+              <DiscoveryFiltersSection />
             </SettingsSection>
           ) : null}
 
@@ -298,5 +353,29 @@ const styles = StyleSheet.create({
     lineHeight: 42,
     fontWeight: '700',
     paddingTop: Spacing.two,
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  toggleText: {
+    flex: 1,
+    gap: 2,
+  },
+  toggleTitle: {
+    fontFamily: Fonts.rounded,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  toggleSubtitle: {
+    fontFamily: Fonts.rounded,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
   },
 });

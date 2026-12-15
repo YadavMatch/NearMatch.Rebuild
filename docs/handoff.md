@@ -6,7 +6,18 @@ find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
-## Latest Update (14 December 2026)
+## Latest Update (15 December 2026)
+
+- **Connected Backend Features + Editorial Luxury Swipe Upgrade on `feature/storekit-subscriptions` (15 Dec 2026, 10:35 AM IST):**
+  - **SQL Migration `0019` (`supabase/migrations/0019_v12_connected_features.sql` — ready to apply to live Supabase):** Adds `profiles.gender`, `profiles_private.{interested_in, min_age, max_age}`, partial indexes on `swipes` & `entitlements`, Priority Likes + gender/age filters in `discover_feed()` (same return signature, backward compatible with `1.0`/`1.1.0`), server-gated `incoming_likes()` ("See Who Liked You"), `discovery_preferences()` RPC, and flood-guarded `log_mobile_event()` telemetry RPC writing into `public.system_events`.
+  - **Live Admin Portal (`app_config`) & Telemetry:** Added `src/store/app-config.tsx` (Maintenance Mode gate in `_layout.tsx`, dynamic Welcome headline/tagline, dismissible Discover announcement banner, dynamic `dailyLikeCap`) and `src/lib/telemetry.ts` (forwards uncaught JS exceptions & Root `ErrorBoundary` crashes into `public.system_events`).
+  - **Real "See Who Liked You" + Apple 3.1.2-Safe Premium:** Upgraded `src/app/(tabs)/likes.tsx` with `Liked You` (blurred Free preview / instant Like Back for Premium) & `You Liked` tabs; updated `src/app/(tabs)/premium.tsx` so every listed perk is genuinely implemented and server-enforced.
+  - **Settings:** Added `src/components/discovery-filters.tsx` (Gender / Show Me / Age Range) and Apple Guideline 4.5.4 `Fun nudges & offers` toggle (`push_marketing_opt_in`) in `src/app/(tabs)/settings.tsx`.
+  - **Editorial Luxury Swipe Experience:** Rebuilt `src/components/swipe-card.tsx` and `src/components/swipe-deck.tsx` with full-bleed portrait cards, espresso vignette scrim, serif editorial typography, frosted glass pills & directional stamps (`♥ LIKE` / `✕ PASS` / `✦ SUPER LIKE`), 120fps real-time depth-stack promotion via shared `dragProgress`, organic arc glide, and a 5-button floating dock (`↺ Rewind` · `✕` · `✦` · `♥` · `↗`).
+  - **Live Infra Completed (14–15 Dec 2026):** `revenuecat-webhook` deployed live on Supabase (`ACTIVE`, `v1`, `verify_jwt: false`, ID `71f854d4-e25d-4508-a0be-328d63b01997`); Vercel Admin Portal (`https://nearmatch-admin.vercel.app`) redeployed live (`HusVSbj36jEtASsqsuMoyPuY5VCG`) with encrypted `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_TOTP_SECRET`, and `ADMIN_SESSION_SECRET`; GitHub remote switched to permanent SSH (`main` `1f5d84a` & `feature/storekit-subscriptions` synced).
+  - **Verification (`feature/storekit-subscriptions`):** `tsc --noEmit` (`0` errors), `./node_modules/.bin/eslint src/` (`0` errors, `0` warnings), `npx expo export --platform ios` (clean Hermes bundle, `1,891` modules).
+
+## Earlier Update (14 December 2026)
 
 - **NearMatch Premium Subscriptions Created in App Store Connect & Wired End-to-End on `feature/storekit-subscriptions` (14 Dec 2026, 12:04 PM IST):**
   - **App Store Connect (`NearMatch Premium` · Group ID `22678445`):** Created all 3 Auto-Renewable Subscriptions with Availability (`175/176` regions), exact INR pricing, and saved `English (U.S.)` localizations — all in **`Prepare for Submission`** (active `1.1.0 (14)` Waiting for Review submission untouched):

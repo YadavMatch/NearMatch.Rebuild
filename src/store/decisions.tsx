@@ -28,6 +28,7 @@ import {
   resetConversations,
   submitReport,
 } from '@/services';
+import { useAppConfig } from '@/store/app-config';
 import { useAuth } from '@/store/auth';
 import {
   FREE_DAILY_LIKES,
@@ -241,7 +242,9 @@ type DecisionsValue = {
 const DecisionsContext = createContext<DecisionsValue | undefined>(undefined);
 
 export function DecisionsProvider({ children }: { children: ReactNode }) {
+  const { config } = useAppConfig();
   const { user, ready: authReady } = useAuth();
+  const dailyLikeCap = config.dailyLikeCap || FREE_DAILY_LIKES;
   const [state, dispatch] = useReducer(reducer, initialState);
   const previousUserIdRef = useRef<string | null>(null);
 
@@ -498,8 +501,8 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       isBlocked: (profileId: string) => state.blocked.includes(profileId),
       canUndo: state.history.length > 0,
       likesUsedToday,
-      likesRemaining: state.premium ? null : Math.max(0, FREE_DAILY_LIKES - likesUsedToday),
-      canLike: state.premium || likesUsedToday < FREE_DAILY_LIKES,
+      likesRemaining: state.premium ? null : Math.max(0, dailyLikeCap - likesUsedToday),
+      canLike: state.premium || likesUsedToday < dailyLikeCap,
       setPremium,
       refreshEntitlement,
       like,
@@ -536,6 +539,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     blockUnderage,
     setPremium,
     refreshEntitlement,
+    dailyLikeCap,
   ]);
 
   return <DecisionsContext.Provider value={value}>{children}</DecisionsContext.Provider>;

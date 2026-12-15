@@ -36,13 +36,17 @@ import {
   saveLocation as supabaseSaveLocation,
   fetchDiscoveryStatus as supabaseDiscoveryStatus,
   saveDiscoveryRadius as supabaseSaveRadius,
+  fetchDiscoveryPreferences as supabaseFetchDiscoveryPreferences,
+  saveDiscoveryPreferences as supabaseSaveDiscoveryPreferences,
+  savePushMarketingOptIn as supabaseSavePushMarketingOptIn,
+  fetchIncomingLikes as supabaseFetchIncomingLikes,
   recordAgeConfirmation as supabaseRecordAge,
   currentUserId as supabaseCurrentUserId,
   hasSupabaseSession,
   supabaseService,
 } from '@/services/supabase-service';
 import type { DataService } from '@/services/types';
-import type { Message } from '@/types';
+import type { DiscoveryPreferences, Gender, IncomingLike, InterestedIn, Message } from '@/types';
 
 /**
  * Chosen per call, not once at startup, because it depends on whether
@@ -130,6 +134,64 @@ export async function saveDiscoveryRadius(radiusM: number): Promise<void> {
   if (isSupabaseConfigured && hasSupabaseSession()) {
     await supabaseSaveRadius(radiusM);
   }
+}
+
+/** Loads gender, interested-in, age range, and fun push opt-in. */
+export async function fetchDiscoveryPreferences(): Promise<DiscoveryPreferences> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    return supabaseFetchDiscoveryPreferences();
+  }
+  return {
+    gender: null,
+    interestedIn: 'everyone',
+    minAge: 18,
+    maxAge: 60,
+    pushMarketingOptIn: true,
+  };
+}
+
+/** Saves gender, interested-in, and age-range filters. */
+export async function saveDiscoveryPreferences(patch: {
+  gender?: Gender | null;
+  interestedIn?: InterestedIn;
+  minAge?: number;
+  maxAge?: number;
+}): Promise<void> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    await supabaseSaveDiscoveryPreferences(patch);
+  }
+}
+
+/** Saves the member's promotional / fun nudges opt-in preference (Apple 4.5.4). */
+export async function savePushMarketingOptIn(optIn: boolean): Promise<void> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    await supabaseSavePushMarketingOptIn(optIn);
+  }
+}
+
+/** Loads incoming likes ("See Who Liked You"). Returns sample teasers when browsing signed out. */
+export async function fetchIncomingLikes(): Promise<IncomingLike[]> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    return supabaseFetchIncomingLikes();
+  }
+  // Signed-out preview mode ("Skip for now"): return two sample profiles so
+  // anyone exploring the UI can see how the incoming likes surface behaves.
+  const sample = await seedService.fetchDeck([]);
+  return sample.slice(0, 2).map((p, idx) => ({
+    id: p.id,
+    name: p.name,
+    age: p.age,
+    jobTitle: p.jobTitle,
+    location: p.proximity,
+    bio: p.bio,
+    interests: p.interests,
+    emoji: p.emoji,
+    photoUrl: p.photoUrl ?? null,
+    verified: p.verified,
+    likedAt: new Date(Date.now() - (idx + 1) * 3_600_000).toISOString(),
+    isSuperLike: idx === 0,
+    isUnlocked: false,
+  }));
 }
 
 export { PLACEHOLDER_NAME } from '@/services/supabase-service';

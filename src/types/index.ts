@@ -131,3 +131,49 @@ export type Report = {
   /** ISO 8601. */
   reportedAt: string;
 };
+
+/** Self-identified gender options for matching preferences. */
+export type Gender = 'woman' | 'man' | 'nonbinary';
+
+/** Who a member prefers to see in Discover. */
+export type InterestedIn = 'everyone' | 'women' | 'men' | 'nonbinary';
+
+/** Live discovery & notification preferences synced with Supabase. */
+export type DiscoveryPreferences = {
+  gender: Gender | null;
+  interestedIn: InterestedIn;
+  minAge: number;
+  maxAge: number;
+  pushMarketingOptIn: boolean;
+};
+
+/** Someone who liked the signed-in member ("See Who Liked You"). */
+export type IncomingLike = {
+  id: string;
+  name: string;
+  age: number;
+  jobTitle: string;
+  location: string;
+  bio: string;
+  interests: string[];
+  emoji: string;
+  photoUrl: string | null;
+  verified: boolean;
+  likedAt: string;
+  isSuperLike: boolean;
+  /** True when the caller holds Premium and full profile details are unlocked. */
+  isUnlocked: boolean;
+};
+
+/** Live remote configuration managed via NearMatch-Admin (`public.app_config`). */
+export type AppConfig = {
+  welcomeHeadline: string;
+  welcomeTagline: string;
+  announcementBanner: string;
+  announcementActive: boolean;
+  dailyLikeCap: number;
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  minSupportedVersion: string;
+  updatedAt: string | null;
+};

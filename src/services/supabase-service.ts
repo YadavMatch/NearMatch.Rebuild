@@ -15,7 +15,17 @@
 
 import { supabase } from '@/lib/supabase';
 import type { DataService, LikeResult, ReportContext } from '@/services/types';
-import type { Conversation, CurrentUser, Message, Profile, Prompt } from '@/types';
+import type {
+  Conversation,
+  CurrentUser,
+  DiscoveryPreferences,
+  Gender,
+  IncomingLike,
+  InterestedIn,
+  Message,
+  Profile,
+  Prompt,
+} from '@/types';
 
 /**
  * The signed-in uid, mirrored here so the synchronous getters can work.
@@ -206,13 +216,7 @@ export async function fetchDiscoveryStatus(): Promise<{
   return { hasLocation: row?.has_location ?? false, radiusM: row?.radius_m ?? null };
 }
 
-/**
- * Saves the chosen range.
- *
- * The six supported values are a check constraint on the column, so an
- * unsupported one is refused by the database rather than by this function.
- * Validating here as well would only let the two disagree.
- */
+/** Saves the chosen range. */
 export async function saveDiscoveryRadius(radiusM: number): Promise<void> {
   const me = requireUser();
   const { error } = await supabase()
@@ -222,6 +226,138 @@ export async function saveDiscoveryRadius(radiusM: number): Promise<void> {
   if (error) {
     throw new Error(error.message);
   }
+}
+
+const DEFAULT_PREFERENCES: DiscoveryPreferences = {
+  gender: null,
+  interestedIn: 'everyone',
+  minAge: 18,
+  maxAge: 60,
+  pushMarketingOptIn: true,
+};
+
+/** Loads gender, interested-in, age range, and fun push opt-in from Postgres. */
+export async function fetchDiscoveryPreferences(): Promise<DiscoveryPreferences> {
+  const { data, error } = await supabase().rpc('discovery_preferences');
+  if (error) {
+    // Pre-0019 database fallback: return safe defaults instead of breaking Settings.
+    return DEFAULT_PREFERENCES;
+  }
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | {
+        gender: Gender | null;
+        interested_in: InterestedIn | null;
+        min_age: number | null;
+        max_age: number | null;
+        push_marketing_opt_in: boolean | null;
+      }
+    | undefined;
+  if (!row) {
+    return DEFAULT_PREFERENCES;
+  }
+  return {
+    gender: row.gender ?? null,
+    interestedIn: row.interested_in ?? 'everyone',
+    minAge: row.min_age ?? 18,
+    maxAge: row.max_age ?? 60,
+    pushMarketingOptIn: row.push_marketing_opt_in ?? true,
+  };
+}
+
+/** Saves the member's own gender (`profiles.gender`) and matching preferences (`profiles_private`). */
+export async function saveDiscoveryPreferences(patch: {
+  gender?: Gender | null;
+  interestedIn?: InterestedIn;
+  minAge?: number;
+  maxAge?: number;
+}): Promise<void> {
+  const me = requireUser();
+  const client = supabase();
+
+  if (patch.gender !== undefined) {
+    const { error } = await client
+      .from('profiles')
+      .update({ gender: patch.gender })
+      .eq('id', me);
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  const privatePatch: Record<string, unknown> = {};
+  if (patch.interestedIn !== undefined) {
+    privatePatch.interested_in = patch.interestedIn;
+  }
+  if (patch.minAge !== undefined) {
+    privatePatch.min_age = patch.minAge;
+  }
+  if (patch.maxAge !== undefined) {
+    privatePatch.max_age = patch.maxAge;
+  }
+
+  if (Object.keys(privatePatch).length > 0) {
+    const { error } = await client
+      .from('profiles_private')
+      .update(privatePatch)
+      .eq('id', me);
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+}
+
+/** Updates the Apple Guideline 4.5.4 promotional / fun nudges opt-in flag. */
+export async function savePushMarketingOptIn(optIn: boolean): Promise<void> {
+  const me = requireUser();
+  const { error } = await supabase()
+    .from('profiles_private')
+    .update({ push_marketing_opt_in: optIn })
+    .eq('id', me);
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+type IncomingLikeRow = {
+  id: string;
+  name: string;
+  age: number;
+  job_title: string;
+  location_label: string;
+  bio: string;
+  interests: string[] | null;
+  emoji: string;
+  photo_path: string | null;
+  verified: boolean;
+  liked_at: string;
+  is_superlike: boolean;
+  is_unlocked: boolean;
+};
+
+/** Loads people who liked the signed-in member ("See Who Liked You"). */
+export async function fetchIncomingLikes(): Promise<IncomingLike[]> {
+  const { data, error } = await supabase().rpc('incoming_likes', { lim: 50 });
+  if (error || !data) {
+    return [];
+  }
+  const rows = data as IncomingLikeRow[];
+  const signedPhotos = await signPhotos(rows.map((r) => r.photo_path ?? ''));
+
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    age: row.age,
+    jobTitle: row.job_title ?? '',
+    location: row.location_label || 'Nearby',
+    bio: row.bio ?? '',
+    interests: row.interests ?? [],
+    emoji: row.emoji || '✨',
+    photoUrl: row.photo_path ? (signedPhotos.get(row.photo_path) ?? null) : null,
+    verified: Boolean(row.verified),
+    likedAt: row.liked_at,
+    isSuperLike: Boolean(row.is_superlike),
+    isUnlocked: Boolean(row.is_unlocked),
+  }));
 }
 
 /** The questions someone can answer, from the catalogue the schema seeds. */

@@ -6,20 +6,23 @@ import { ThemedText } from '@/components/themed-text';
 import { APP_NAME } from '@/constants/app';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useAppConfig } from '@/store/app-config';
 import { useDecisions } from '@/store/decisions';
-import { FREE_DAILY_LIKES } from '@/types';
-
-const BENEFITS = [
-  { emoji: '💛', label: `Unlimited likes — free accounts get ${FREE_DAILY_LIKES} a day` },
-  { emoji: '🚀', label: 'Priority likes — you appear first for people you like' },
-  { emoji: '👀', label: 'See everyone who liked you' },
-  { emoji: '⚡', label: 'Daily 30-minute Profile Boost' },
-  { emoji: '✓', label: 'Browse verified profiles only' },
-] as const;
 
 export default function PremiumScreen() {
   const theme = useTheme();
+  const { config } = useAppConfig();
   const { state, likesRemaining } = useDecisions();
+  const dailyLikeCap = config.dailyLikeCap;
+
+  // Every benefit listed here is genuinely implemented and server-enforced
+  // (Apple App Store Review Guidelines 2.1 & 3.1.2).
+  const benefits = [
+    { emoji: '💛', label: `Unlimited daily likes — free accounts get ${dailyLikeCap} a day` },
+    { emoji: '👀', label: 'See everyone who liked you & match back instantly' },
+    { emoji: '🚀', label: 'Priority placement — appear higher in Discover near you' },
+    { emoji: '🎛️', label: 'Full discovery preferences for distance, age & who you see' },
+  ] as const;
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -39,15 +42,15 @@ export default function PremiumScreen() {
           <View style={[styles.status, { backgroundColor: theme.verifiedPale }]}>
             <ThemedText style={[styles.statusText, { color: theme.verified }]}>
               {state.premium
-                ? 'You have Premium — unlimited likes.'
+                ? 'You have Premium — unlimited likes & full admirer access.'
                 : likesRemaining === 0
                   ? 'You have used all your likes today.'
-                  : `You have ${likesRemaining} of ${FREE_DAILY_LIKES} likes left today.`}
+                  : `You have ${likesRemaining} of ${dailyLikeCap} likes left today.`}
             </ThemedText>
           </View>
 
           <View style={[styles.card, { backgroundColor: theme.backgroundElement }]}>
-            {BENEFITS.map((benefit) => (
+            {benefits.map((benefit) => (
               <View key={benefit.label} style={styles.benefit}>
                 <Text style={styles.benefitEmoji} allowFontScaling={false}>
                   {benefit.emoji}
@@ -122,8 +125,8 @@ const styles = StyleSheet.create({
   },
   benefitLabel: {
     fontFamily: Fonts.rounded,
-    fontSize: 18,
-    lineHeight: 26,
+    fontSize: 17,
+    lineHeight: 25,
     fontWeight: '700',
     flex: 1,
   },
