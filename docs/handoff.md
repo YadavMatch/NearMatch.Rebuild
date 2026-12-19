@@ -6,7 +6,16 @@ find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
-## Latest Update (17 December 2026)
+## Latest Update (20 December 2026)
+
+- **Fixed EAS Build `#15` CocoaPods Mismatch (`react-native-purchases@11.1.1`), Dynamic Quarterly Savings Copy, & RevenueCat Product Catalog (`main`, 20 Dec 2026, 3:30 AM IST):**
+  - **Build `#15` (`947e89e2-2a89-4acd-83bb-4d5f8daa1239`) Failure Root Cause & Fix:** Decompressed the EAS brotli log and confirmed `EAS_BUILD_INCOMPATIBLE_PODS_ERROR` — CocoaPods trunk became permanently read-only at `PurchasesHybridCommon 20.16.0`, whereas `react-native-purchases@12.1.0` demanded `PurchasesHybridCommon 21.3.0`. Verified live against CocoaPods trunk that `react-native-purchases@11.1.1` → `PurchasesHybridCommon 20.16.0` → `RevenueCat 5.105.0` all resolve cleanly on CocoaPods trunk. Installed `react-native-purchases@11.1.1` via `bunx expo install`.
+  - **Dynamic Quarterly Savings % ([`src/lib/purchases.ts`](../src/lib/purchases.ts)):** Updated `fetchPremiumPlans()` to calculate quarterly savings dynamically from live StoreKit `pkg.product.price`, automatically displaying **`Save 37% vs monthly`** for the finalized INR pricing ladder (**₹299 / 1 Week · ₹799 / 1 Month · ₹1,499 / 3 Months**).
+  - **Verification Gates (`main`):** `tsc --noEmit` (`0` errors), `./node_modules/.bin/eslint src/` (`0` errors, `0` warnings), `bunx expo install --check` (`Dependencies are up to date`), `bunx expo-doctor` (`19/20` — local macOS CocoaPods only), `bunx eas-cli workflow:validate .eas/workflows/deploy.yml` (valid), and `npx expo export --platform ios` (`1,899` modules, `7MB` Hermes bundle, exit `0`).
+  - **RevenueCat (`7d89dc45`):** Created all 3 iOS subscription products (`nearmatch.premium.weekly`, `nearmatch.premium.monthly`, `nearmatch.premium.quarterly`), created entitlement **`premium`**, attached all 3 products to `premium`, and configured the **`default`** Current Offering.
+  - **Pending before `1.2.0` App Review Submission:** Verify Build `#16` finishes & uploads cleanly, verify RevenueCat Apple App-Specific Shared Secret / IAP `.p8` key, deploy automated 24h pre-renewal push reminder cron, update INR prices in App Store Connect to **₹299 / ₹799 / ₹1,499**, clear `app.review@nearmatch.in`'s 7 old swipes (after explicit owner confirmation), and submit `1.2.0 (16)` + all 3 `NearMatch Premium` subscriptions.
+
+## Earlier Update (17 December 2026)
 
 - **`v1.1.0 (14)` APPROVED & LIVE, Resend Custom SMTP Saved, `NearMatch-Admin` `100/100`, & `v1.2.0` (`Build #15`) Merged to `main` (17 Dec 2026, 6:50 AM IST):**
   - **App Store Connect:** Verified live via Apple Lookup API & App Store Connect that **`NearMatch` `1.1.0 (14)`** is **`Ready for Distribution`** (went live Dec 16, 2026 at 3:05 PM IST).

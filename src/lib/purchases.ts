@@ -64,7 +64,7 @@ const PLAN_METADATA: Record<
     order: 3,
     label: '3 Months',
     periodLabel: 'per 3 months',
-    sublabel: 'Save 33% vs monthly',
+    sublabel: 'Best value, billed every 3 months',
     badge: 'Best Value',
   },
 };
@@ -168,17 +168,31 @@ export async function fetchPremiumPlans(appUserId?: string | null): Promise<Prem
 
   const offerings = await Purchases.getOfferings();
   const packages = offerings.current?.availablePackages ?? [];
+  const monthlyPrice =
+    packages.find((pkg) => pkg.product.identifier === PREMIUM_PRODUCT_IDS.monthly)?.product.price ??
+    0;
 
   const mapped = packages.map((pkg) => {
     const productId = pkg.product.identifier;
     const meta = PLAN_METADATA[productId];
+    let sublabel = meta?.sublabel ?? pkg.product.description;
+    if (
+      productId === PREMIUM_PRODUCT_IDS.quarterly &&
+      monthlyPrice > 0 &&
+      pkg.product.price > 0
+    ) {
+      const savingsPct = Math.round((1 - pkg.product.price / (monthlyPrice * 3)) * 100);
+      if (savingsPct >= 5 && savingsPct < 95) {
+        sublabel = `Save ${savingsPct}% vs monthly`;
+      }
+    }
     return {
       order: meta?.order ?? 99,
       option: {
         productId,
         label: meta?.label ?? pkg.product.title,
         periodLabel: meta?.periodLabel ?? '',
-        sublabel: meta?.sublabel ?? pkg.product.description,
+        sublabel,
         badge: meta?.badge,
         priceString: pkg.product.priceString,
         pkg,
