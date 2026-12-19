@@ -6,7 +6,18 @@ find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
-## Latest Update (16 December 2026)
+## Latest Update (17 December 2026)
+
+- **`v1.1.0 (14)` APPROVED & LIVE, Resend Custom SMTP Saved, `NearMatch-Admin` `100/100`, & `v1.2.0` (`Build #15`) Merged to `main` (17 Dec 2026, 6:50 AM IST):**
+  - **App Store Connect:** Verified live via Apple Lookup API & App Store Connect that **`NearMatch` `1.1.0 (14)`** is **`Ready for Distribution`** (went live Dec 16, 2026 at 3:05 PM IST).
+  - **Resend Custom SMTP (`nearmatch.in`):** Added all 5 DNS records on Hostinger (`TXT @` verification, `TXT resend._domainkey` DKIM, `CNAME rsend`/`send` SPF, `TXT _dmarc`), verified `nearmatch.in` **`Verified`** in Resend (`yfor2890`), tested live `SMTP_SSL` (`smtp.resend.com:465`) delivery (`Delivered` to `getsupport@nearmatch.in`), and confirmed saved in Supabase Auth (`Confirm email` kept OFF for `1.2.0` review).
+  - **`NearMatch-Admin` (`https://nearmatch-admin.vercel.app/`):** Verified **`Super Security Agent: 100/100`** (`10 pass · 0 warn · 0 critical`), live Apple Sales & Trends downloads (`ASC_*` `.p8` active), and live GitHub commit history (`YadavMatch/NearMatch.Rebuild`).
+  - **Pre-Build Verification & SDK 58 Parity:** Applied 6 SDK 58 patch bumps via `expo install --fix` (`expo@~58.1.4`, `@expo/ui@~58.2.0`, `expo-notifications@~58.1.12`, `expo-router@~58.1.1`, `expo-updates@~58.0.24`, `react-native-worklets@0.13.3`); verified `tsc --noEmit` (`0` errors), ESLint (`0` errors/warnings), `expo-doctor` (`19/20`, local macOS CocoaPods check only), `eas-cli workflow:validate .eas/workflows/deploy.yml` (valid), EAS `production` env (`EXPO_PUBLIC_REVENUECAT_IOS_KEY` set), `npx expo export --platform ios` (`1,899` modules, `7MB` Hermes bundle), and live Supabase (`31/31` tables with RLS, `6/6` Edge Functions `ACTIVE`, `nearmatch_push_4x_daily_ist` cron active).
+  - **2 Critical Pre-Submission Audit Catches (MUST complete before submitting `1.2.0 (15)` to Apple Review):**
+    1. **RevenueCat Offerings is EMPTY (`0` offerings):** Must create `default` Offering containing `nearmatch.premium.weekly`, `nearmatch.premium.monthly`, and `nearmatch.premium.quarterly` and confirm entitlement **`premium`** is attached to all 3 products.
+    2. **`app.review@nearmatch.in` has `7` swipes from `1.1.0` review** (all 6 Bengaluru demo profiles swiped): Clear those 7 swipes (with owner consent) before submitting `1.2.0 (15)` so Apple's reviewer sees a full 6-profile Discover deck.
+
+## Earlier Update (16 December 2026)
 
 - **RevenueCat Webhook Live `200 OK` End-to-End Verified (`feature/storekit-subscriptions`, 16 Dec 2026, 3:30 AM IST):**
   - Triggered **Send Test Event** directly inside RevenueCat (`Supabase_Webhook`, `Active`, `Both Production and Sandbox`) against `https://gsogrvpstliezlurjsvf.supabase.co/functions/v1/revenuecat-webhook`.
