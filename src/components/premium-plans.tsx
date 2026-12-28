@@ -16,9 +16,12 @@ import { APP_NAME } from '@/constants/app';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  APPLE_STANDARD_EULA_URL,
   PREMIUM_PRODUCT_IDS,
+  PRIVACY_POLICY_URL,
   fetchPremiumPlans,
   isPurchasesConfigured,
+  openLegalUrl,
   openManageSubscriptions,
   purchasePremiumPlan,
   restorePremiumPurchases,
@@ -45,6 +48,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
   const [loading, setLoading] = useState<boolean>(isPurchasesConfigured);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'purchase' | 'restore' | null>(null);
+  const [showPlanSwitcher, setShowPlanSwitcher] = useState<boolean>(false);
 
   const memberId = user?.id;
   const loadPlans = useCallback(async () => {
@@ -108,6 +112,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
 
       if (outcome.active) {
         await setPremium(true);
+        setShowPlanSwitcher(false);
         refreshEntitlement().catch(() => {});
         Alert.alert(
           `Welcome to ${APP_NAME} Premium`,
@@ -148,6 +153,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
 
       if (outcome.active) {
         await setPremium(true);
+        setShowPlanSwitcher(false);
         refreshEntitlement().catch(() => {});
         Alert.alert('Purchases restored', `Your ${APP_NAME} Premium membership is active.`);
         onUnlocked?.();
@@ -162,8 +168,10 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
     }
   }
 
-  // Already Premium — offer direct Apple/Google subscription management.
-  if (state.premium) {
+  // Already Premium — offer direct Apple/Google subscription management, plus
+  // an optional plan switcher on the full Premium tab so members (and App
+  // Review) can always view or crossgrade between Weekly, Monthly, and 3-Month plans.
+  if (state.premium && !showPlanSwitcher) {
     return (
       <View style={styles.section}>
         <View style={[styles.activeCard, { backgroundColor: theme.verifiedPale }]}>
@@ -176,15 +184,29 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
         </View>
 
         {isPurchasesConfigured ? (
-          <PressableScale
-            onPress={() => {
-              openManageSubscriptions().catch(() => {});
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Manage subscription"
-            style={[styles.secondaryButton, { borderColor: theme.border }]}>
-            <ThemedText style={styles.secondaryLabel}>Manage subscription</ThemedText>
-          </PressableScale>
+          <>
+            <PressableScale
+              onPress={() => {
+                openManageSubscriptions().catch(() => {});
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Manage subscription"
+              style={[styles.secondaryButton, { borderColor: theme.border }]}>
+              <ThemedText style={styles.secondaryLabel}>Manage subscription</ThemedText>
+            </PressableScale>
+
+            {!compact ? (
+              <Pressable
+                onPress={() => setShowPlanSwitcher(true)}
+                accessibilityRole="button"
+                accessibilityLabel="View or switch subscription plans"
+                style={styles.restoreButton}>
+                <ThemedText style={[styles.restoreLabel, { color: theme.accent }]}>
+                  View or switch plans
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </>
         ) : null}
       </View>
     );
@@ -207,6 +229,22 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
 
   return (
     <View style={[styles.section, compact && styles.sectionCompact]}>
+      {compact ? (
+        <ThemedText style={[styles.subscriptionTitle, { color: theme.accent }]}>
+          {APP_NAME} Premium
+        </ThemedText>
+      ) : null}
+      {state.premium && showPlanSwitcher ? (
+        <Pressable
+          onPress={() => setShowPlanSwitcher(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Back to active membership status"
+          style={styles.restoreButton}>
+          <ThemedText style={[styles.restoreLabel, { color: theme.textSecondary }]}>
+            ← Back to active membership
+          </ThemedText>
+        </Pressable>
+      ) : null}
       {loading ? (
         <View style={[styles.loadingBox, { backgroundColor: theme.backgroundElement }]}>
           <ActivityIndicator color={theme.accent} />
@@ -333,17 +371,21 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
 
           <View style={styles.legalRow}>
             <Pressable
-              onPress={() => router.push('/legal/terms')}
+              onPress={() => {
+                openLegalUrl(APPLE_STANDARD_EULA_URL).catch(() => {});
+              }}
               accessibilityRole="link"
-              accessibilityLabel="Terms and Conditions"
+              accessibilityLabel="Terms of Use (EULA)"
               style={styles.legalLink}>
               <ThemedText style={[styles.legalText, { color: theme.textSecondary }]}>
-                Terms &amp; Conditions
+                Terms of Use (EULA)
               </ThemedText>
             </Pressable>
             <ThemedText style={[styles.legalDot, { color: theme.textSecondary }]}>·</ThemedText>
             <Pressable
-              onPress={() => router.push('/legal/privacy')}
+              onPress={() => {
+                openLegalUrl(PRIVACY_POLICY_URL).catch(() => {});
+              }}
               accessibilityRole="link"
               accessibilityLabel="Privacy Policy"
               style={styles.legalLink}>
@@ -365,6 +407,13 @@ const styles = StyleSheet.create({
   },
   sectionCompact: {
     gap: Spacing.two,
+  },
+  subscriptionTitle: {
+    fontFamily: Fonts.rounded,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+    letterSpacing: 0.3,
   },
   planList: {
     gap: Spacing.two,

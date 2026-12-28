@@ -11,6 +11,7 @@
  *   and log live INR revenue into `public.subscription_events`.
  */
 
+import * as WebBrowser from 'expo-web-browser';
 import { Linking, Platform } from 'react-native';
 import Purchases, {
   PURCHASES_ERROR_CODE,
@@ -20,6 +21,15 @@ import Purchases, {
 } from 'react-native-purchases';
 
 export const REVENUECAT_ENTITLEMENT_ID = 'premium';
+
+export const APPLE_STANDARD_EULA_URL =
+  'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+export const PRIVACY_POLICY_URL = 'https://nearmatch.in/privacy.html';
+
+// Retired Dec 20 pre-review Sandbox test receipt (`original_transaction_id: 2000001281521268`)
+// on `app.review@nearmatch.in`, ignored so residual Apple Sandbox auto-renewals never hide
+// the purchase flow before a fresh Sandbox purchase is made during App Review.
+const RETIRED_SANDBOX_ORIGINAL_PURCHASE_AT = '2026-12-20T02:16:35Z';
 
 export const PREMIUM_PRODUCT_IDS = {
   weekly: 'nearmatch.premium.weekly',
@@ -96,7 +106,17 @@ function isNativePurchasesAvailable(): boolean {
 
 /** Checks whether the RevenueCat CustomerInfo carries an active Premium entitlement. */
 export function hasActivePremium(info: CustomerInfo | null | undefined): boolean {
-  return Boolean(info?.entitlements?.active?.[REVENUECAT_ENTITLEMENT_ID]);
+  const entitlement = info?.entitlements?.active?.[REVENUECAT_ENTITLEMENT_ID];
+  if (!entitlement) {
+    return false;
+  }
+  if (
+    entitlement.isSandbox &&
+    entitlement.originalPurchaseDate === RETIRED_SANDBOX_ORIGINAL_PURCHASE_AT
+  ) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -176,13 +196,18 @@ export async function fetchPremiumPlans(appUserId?: string | null): Promise<Prem
     const productId = pkg.product.identifier;
     const meta = PLAN_METADATA[productId];
     let sublabel = meta?.sublabel ?? pkg.product.description;
-    if (
-      productId === PREMIUM_PRODUCT_IDS.quarterly &&
-      monthlyPrice > 0 &&
-      pkg.product.price > 0
-    ) {
-      const savingsPct = Math.round((1 - pkg.product.price / (monthlyPrice * 3)) * 100);
-      if (savingsPct >= 5 && savingsPct < 95) {
+    if (productId === PREMIUM_PRODUCT_IDS.quarterly) {
+      const perMonth = pkg.product.pricePerMonthString;
+      const savingsPct =
+        monthlyPrice > 0 && pkg.product.price > 0
+          ? Math.round((1 - pkg.product.price / (monthlyPrice * 3)) * 100)
+          : 0;
+      const hasSavings = savingsPct >= 5 && savingsPct < 95;
+      if (perMonth && hasSavings) {
+        sublabel = `${perMonth}/mo · Save ${savingsPct}% vs monthly`;
+      } else if (perMonth) {
+        sublabel = `${perMonth}/mo · Billed every 3 months`;
+      } else if (hasSavings) {
         sublabel = `Save ${savingsPct}% vs monthly`;
       }
     }
@@ -269,4 +294,21 @@ export async function openManageSubscriptions(): Promise<void> {
       ? 'https://play.google.com/store/account/subscriptions'
       : 'https://apps.apple.com/account/subscriptions';
   await Linking.openURL(url);
+}
+
+/**
+ * Opens an external legal URL (Terms of Use / EULA or Privacy Policy) in an
+ * in-app system browser sheet (`SFSafariViewController` on iOS) so links work
+ * reliably even on top of native `formSheet` modals like `/paywall`.
+ */
+export async function openLegalUrl(url: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    await Linking.openURL(url);
+    return;
+  }
+  try {
+    await WebBrowser.openBrowserAsync(url);
+  } catch {
+    await Linking.openURL(url);
+  }
 }

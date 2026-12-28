@@ -1,4 +1,4 @@
-# Handoff — 11 December 2026 (updated from 9 December 2026)
+# Handoff — 28 December 2026 (updated from 20 December 2026)
 
 Written for whoever picks this up next, agent or human. It records where
 things actually stand, what is unproven, and the traps that cost time to
@@ -6,7 +6,26 @@ find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
-## Latest Update (20 December 2026)
+## Latest Update (28 December 2026)
+
+- **Resolved Apple Dec 22 Guideline 2.1 Subscription Review Blocker + Hardened Guideline 3.1.2(c) Purchase UI (`main`, 28 Dec 2026, 6:02 AM IST):**
+  - **Live App Store vs. Review State:**
+    - **Live on Public App Store:** **`NearMatch` `v1.1.0 (14)`** is **`Ready for Distribution`** (`https://apps.apple.com/in/app/nearmatch/id6840116941`).
+    - **In-Flight Update (`v1.2.0 (17)` + 3 `NearMatch Premium` Subscriptions, Submission `77092278-859e-4395-9aad-fcea4c219e30`):** Apple's Dec 22 review (`iPhone 17 Pro Max`) returned **`Guideline 2.1 - Information Needed`** (*"we need access to a demo account with an expired subscription to review the entire purchase flow. Specifically, we are currently not able to access the in app purchase"*). All 3 `NearMatch Premium` subscription records + group (`22678445`) remained **`Ready for Review`** (`0` metadata errors; the Dec 20 10:18 AM EULA notice was already resolved in `1.2.0` `en-US` Description at 12:55 PM on Dec 20).
+  - **Root Cause Proven Across Supabase & RevenueCat:** A pre-submission Sandbox test purchase (`nearmatch.premium.weekly`, `original_transaction_id: 2000001281521268`) made on `2026-12-20T02:16:35Z` while logged into `app.review@nearmatch.in` (`c3eeedfe-510d-4fbb-af18-f6dad39b543f`) auto-renewed daily 7 times (`Dec 21`–`Dec 27`), keeping `state.premium = true` in **both** Supabase `public.entitlements` and RevenueCat (`Purchases.getCustomerInfo()`), which caused `PremiumPlans` to hide the 3 plan cards and prevented `/paywall` from triggering. Physical-device testing in Delhi had also left `app.review@nearmatch.in` at `POINT(77.05 28.56)` with `0` nearby Discover candidates.
+  - **Live Server & Demo Account Fixes Applied & Verified:**
+    1. **RevenueCat (`7d89dc45`):** Deleted stale Sandbox customer `c3eeedfe-510d-4fbb-af18-f6dad39b543f`; verified live `GET /v1/subscribers/c3eeedfe-510d-4fbb-af18-f6dad39b543f` returns `HTTP 201`, `entitlements: {}`, `subscriptions: {}`.
+    2. **Supabase (`gsogrvpstliezlurjsvf`):** Set `public.entitlements` for `app.review@nearmatch.in` to an **expired subscription** (`tier = 'premium'`, `expires_at = '2026-12-21 02:16:35+00'`, `is_currently_active_premium = false`), restored Bengaluru coordinates (`POINT(77.59 12.97)`, `50 km` radius, `discover_candidates = 6`, `likes_used_today = 0`), and ensured locked admirers appear in `Likes → Liked You` (`incoming_likes_count = 4`).
+    3. **Live `revenuecat-webhook` (`v7`, `ACTIVE`, `verify_jwt: false`):** Deployed guard ignoring residual `SANDBOX` auto-renewals for retired Dec 20 test transaction `2000001281521268` so Apple Sandbox renewals can never re-grant `premium` to `app.review@nearmatch.in` before a fresh reviewer Sandbox purchase.
+  - **Client Purchase Flow & Guideline 3.1.2(c) Hardening (`src/lib/purchases.ts`, `src/components/premium-plans.tsx`, `src/app/legal/[doc].tsx`):**
+    - Ignored retired Dec 20 Sandbox receipt (`2026-12-20T02:16:35Z`) in `hasActivePremium()` on the client as a dual-layer safeguard.
+    - Added localized per-month unit price (`pkg.product.pricePerMonthString`) alongside dynamic savings on `nearmatch.premium.quarterly` (`3 Months`).
+    - Added explicit `NearMatch Premium` subscription header on `/paywall`, a `View or switch plans` switcher on `/(tabs)/premium` when active, and `SFSafariViewController` (`WebBrowser.openBrowserAsync`) links for **Terms of Use (EULA)** (`https://www.apple.com/legal/internet-services/itunes/dev/stdeula/`) and **Privacy Policy** (`https://nearmatch.in/privacy.html`) so links open cleanly above `/paywall`'s native iOS `formSheet`; aligned `SUPPORT_EMAIL` in `src/app/legal/[doc].tsx` to `getsupport@nearmatch.in`.
+    - Preserved Build `#17`'s exact native fingerprint (`1a21368817a6545e82de9527d9117bc1d6a7c5ec`) so `.eas/workflows/deploy.yml` publishes the `production` iOS OTA directly onto Build `#17`.
+  - **Verification:** `tsc --noEmit` (`0` errors), ESLint (`0` errors, `0` warnings), `eas-cli workflow:validate .eas/workflows/deploy.yml` (valid), and `expo export --platform ios` (`1,899` modules, `7 MB` Hermes bundle, exit `0`).
+  - **Remaining Step:** Reply to Apple's Dec 22 Guideline 2.1 message in App Store Connect confirming `app.review@nearmatch.in` now has an expired subscription with full access to all 3 `NearMatch Premium` plans, and click **Resubmit to App Review** on Submission `77092278-859e-4395-9aad-fcea4c219e30`.
+
+## Earlier Update (20 December 2026)
 
 - **`NearMatch` `v1.2.0 (17)` + ALL 3 `NearMatch Premium` SUBSCRIPTIONS SUBMITTED TO APPLE APP REVIEW (`Waiting for Review`, 5 Items, 4:08 AM IST):**
   - **Official Apple Review Submission ID:** **`77092278-859e-4395-9aad-fcea4c219e30`** (`https://appstoreconnect.apple.com/apps/6840116941/distribution/reviewsubmissions/details/77092278-859e-4395-9aad-fcea4c219e30`) — **`5 Items Submitted`** with `0` validation errors:

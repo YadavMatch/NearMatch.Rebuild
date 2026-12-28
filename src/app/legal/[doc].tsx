@@ -1,13 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { EmptyState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { APP_NAME } from '@/constants/app';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { APPLE_STANDARD_EULA_URL, PRIVACY_POLICY_URL, openLegalUrl } from '@/lib/purchases';
 
-const SUPPORT_EMAIL = 'avnishyadav1101@icloud.com';
+const SUPPORT_EMAIL = 'getsupport@nearmatch.in';
 
 const DOCS: Record<string, { title: string; body: string[] }> = {
   privacy: {
@@ -66,6 +67,32 @@ export default function LegalScreen() {
           {paragraph}
         </ThemedText>
       ))}
+
+      {doc === 'terms' ? (
+        <Pressable
+          onPress={() => {
+            openLegalUrl(APPLE_STANDARD_EULA_URL).catch(() => {});
+          }}
+          accessibilityRole="link"
+          accessibilityLabel="Read Apple Standard End User License Agreement (EULA)">
+          <ThemedText style={[styles.externalLink, { color: theme.accent }]}>
+            View Apple Standard Terms of Use (EULA) ↗
+          </ThemedText>
+        </Pressable>
+      ) : null}
+
+      {doc === 'privacy' ? (
+        <Pressable
+          onPress={() => {
+            openLegalUrl(PRIVACY_POLICY_URL).catch(() => {});
+          }}
+          accessibilityRole="link"
+          accessibilityLabel="View full Privacy Policy at nearmatch.in">
+          <ThemedText style={[styles.externalLink, { color: theme.accent }]}>
+            View full Privacy Policy on nearmatch.in ↗
+          </ThemedText>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
@@ -87,5 +114,12 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 25,
     fontWeight: '500',
+  },
+  externalLink: {
+    fontFamily: Fonts.rounded,
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
 });

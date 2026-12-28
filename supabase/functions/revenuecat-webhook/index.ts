@@ -141,6 +141,17 @@ Deno.serve(async (req) => {
   const expiresAt = toIso(event.expiration_at_ms, false);
   const transactionId = event.original_transaction_id ?? event.transaction_id ?? null;
 
+  // Ignore residual Apple Sandbox auto-renewals from the retired Dec 20 pre-review
+  // test transaction (`2000001281521268`) so `app.review@nearmatch.in` stays expired
+  // until a fresh Sandbox purchase is initiated during App Review.
+  if (
+    (event.environment ?? '').toUpperCase() === 'SANDBOX' &&
+    (event.original_transaction_id === '2000001281521268' ||
+      event.transaction_id === '2000001281521268')
+  ) {
+    return json(200, { ok: true, ignored: 'retired_sandbox_test_transaction' });
+  }
+
   const isRefund =
     eventType === 'REFUND' ||
     (eventType === 'CANCELLATION' &&
