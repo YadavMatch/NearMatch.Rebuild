@@ -34,7 +34,7 @@ const RETIRED_SANDBOX_ORIGINAL_PURCHASE_AT = '2026-12-20T02:16:35Z';
 export const PREMIUM_PRODUCT_IDS = {
   weekly: 'nearmatch.premium.weekly',
   monthly: 'nearmatch.premium.monthly',
-  quarterly: 'nearmatch.premium.quarterly',
+  twoMonth: 'nearmatch.premium.twomonth',
 } as const;
 
 export type PremiumProductId = (typeof PREMIUM_PRODUCT_IDS)[keyof typeof PREMIUM_PRODUCT_IDS];
@@ -70,11 +70,11 @@ const PLAN_METADATA: Record<
     sublabel: 'Full access, billed monthly',
     badge: 'Popular',
   },
-  [PREMIUM_PRODUCT_IDS.quarterly]: {
+  [PREMIUM_PRODUCT_IDS.twoMonth]: {
     order: 3,
-    label: '3 Months',
-    periodLabel: 'per 3 months',
-    sublabel: 'Best value, billed every 3 months',
+    label: '2 Months',
+    periodLabel: 'per 2 months',
+    sublabel: 'Best value, billed every 2 months',
     badge: 'Best Value',
   },
 };
@@ -188,43 +188,37 @@ export async function fetchPremiumPlans(appUserId?: string | null): Promise<Prem
 
   const offerings = await Purchases.getOfferings();
   const packages = offerings.current?.availablePackages ?? [];
-  const monthlyPrice =
-    packages.find((pkg) => pkg.product.identifier === PREMIUM_PRODUCT_IDS.monthly)?.product.price ??
-    0;
 
-  const mapped = packages.map((pkg) => {
-    const productId = pkg.product.identifier;
+  const approved = [
+    { id: PREMIUM_PRODUCT_IDS.weekly, android: 'nearmatch.premium.weekly:weekly', period: 'P1W', price: 499 },
+    { id: PREMIUM_PRODUCT_IDS.monthly, android: 'nearmatch.premium.monthly:monthly', period: 'P1M', price: 999 },
+    { id: PREMIUM_PRODUCT_IDS.twoMonth, android: 'nearmatch.premium.twomonth:two-month', period: 'P2M', price: 1499 },
+  ];
+  const mapped = packages.flatMap((pkg) => {
+    const match = approved.find((plan) =>
+      pkg.product.identifier === (Platform.OS === 'android' ? plan.android : plan.id) &&
+      pkg.product.currencyCode === 'INR' &&
+      Math.abs(pkg.product.price - plan.price) < 0.005 &&
+      pkg.product.subscriptionPeriod === plan.period
+    );
+    if (!match) return [];
+    const productId = match.id;
     const meta = PLAN_METADATA[productId];
-    let sublabel = meta?.sublabel ?? pkg.product.description;
-    if (productId === PREMIUM_PRODUCT_IDS.quarterly) {
-      const perMonth = pkg.product.pricePerMonthString;
-      const savingsPct =
-        monthlyPrice > 0 && pkg.product.price > 0
-          ? Math.round((1 - pkg.product.price / (monthlyPrice * 3)) * 100)
-          : 0;
-      const hasSavings = savingsPct >= 5 && savingsPct < 95;
-      if (perMonth && hasSavings) {
-        sublabel = `${perMonth}/mo · Save ${savingsPct}% vs monthly`;
-      } else if (perMonth) {
-        sublabel = `${perMonth}/mo · Billed every 3 months`;
-      } else if (hasSavings) {
-        sublabel = `Save ${savingsPct}% vs monthly`;
-      }
-    }
-    return {
+    return [{
       order: meta?.order ?? 99,
       option: {
         productId,
         label: meta?.label ?? pkg.product.title,
         periodLabel: meta?.periodLabel ?? '',
-        sublabel,
+        sublabel: meta?.sublabel ?? pkg.product.description,
         badge: meta?.badge,
         priceString: pkg.product.priceString,
         pkg,
       } satisfies PremiumPlanOption,
-    };
+    }];
   });
 
+  if (mapped.length !== approved.length || new Set(mapped.map((entry) => entry.option.productId)).size !== approved.length) return [];
   mapped.sort((a, b) => a.order - b.order);
   return mapped.map((entry) => entry.option);
 }

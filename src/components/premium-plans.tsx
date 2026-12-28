@@ -8,7 +8,7 @@
 
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
@@ -68,7 +68,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
           next.some((p) => p.productId === prev) ? prev : preferred.productId,
         );
       } else {
-        setLoadError('Plans are currently unavailable from the App Store. Please try again.');
+        setLoadError('Plans are currently unavailable. Please try again.');
       }
     } catch {
       setLoadError('Could not load subscription plans. Check your connection and try again.');
@@ -160,7 +160,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
       } else {
         Alert.alert(
           'No active subscription found',
-          'We did not find an active Premium subscription for this Apple ID.',
+          'We did not find an active Premium subscription for this store account.',
         );
       }
     } finally {
@@ -170,7 +170,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
 
   // Already Premium — offer direct Apple/Google subscription management, plus
   // an optional plan switcher on the full Premium tab so members (and App
-  // Review) can always view or crossgrade between Weekly, Monthly, and 3-Month plans.
+  // Review) can always view or crossgrade between Weekly, Monthly, and 2-Month plans.
   if (state.premium && !showPlanSwitcher) {
     return (
       <View style={styles.section}>
@@ -245,11 +245,25 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
           </ThemedText>
         </Pressable>
       ) : null}
+      <Pressable
+        onPress={handleRestore}
+        disabled={busy !== null}
+        accessibilityRole="button"
+        accessibilityLabel="Restore purchases"
+        style={styles.restoreButton}>
+        {busy === 'restore' ? (
+          <ActivityIndicator size="small" color={theme.accent} />
+        ) : (
+          <ThemedText style={[styles.restoreLabel, { color: theme.accent }]}>
+            Restore Purchases
+          </ThemedText>
+        )}
+      </Pressable>
       {loading ? (
         <View style={[styles.loadingBox, { backgroundColor: theme.backgroundElement }]}>
           <ActivityIndicator color={theme.accent} />
           <ThemedText style={[styles.loadingText, { color: theme.textSecondary }]}>
-            Loading App Store plans…
+            Loading subscription plans…
           </ThemedText>
         </View>
       ) : loadError ? (
@@ -348,31 +362,16 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
             )}
           </PressableScale>
 
-          <Pressable
-            onPress={handleRestore}
-            disabled={busy !== null}
-            accessibilityRole="button"
-            accessibilityLabel="Restore purchases"
-            style={styles.restoreButton}>
-            {busy === 'restore' ? (
-              <ActivityIndicator size="small" color={theme.accent} />
-            ) : (
-              <ThemedText style={[styles.restoreLabel, { color: theme.accent }]}>
-                Restore Purchases
-              </ThemedText>
-            )}
-          </Pressable>
-
           <ThemedText style={[styles.disclosure, { color: theme.textSecondary }]}>
-            Payment is charged to your Apple ID account at confirmation of purchase. Subscriptions
-            automatically renew unless auto-renew is turned off at least 24 hours before the end of
-            the current period. Manage or cancel anytime in your App Store Account Settings.
+            {Platform.OS === 'android'
+              ? 'Payment is charged to your Google Play account at confirmation. Subscriptions renew automatically unless cancelled before renewal. Manage or cancel in Google Play subscriptions.'
+              : 'Payment is charged to your Apple ID account at confirmation of purchase. Subscriptions automatically renew unless auto-renew is turned off at least 24 hours before the end of the current period. Manage or cancel in your App Store Account Settings.'}
           </ThemedText>
 
           <View style={styles.legalRow}>
             <Pressable
               onPress={() => {
-                openLegalUrl(APPLE_STANDARD_EULA_URL).catch(() => {});
+                openLegalUrl(Platform.OS === 'android' ? 'https://nearmatch.in/terms.html' : APPLE_STANDARD_EULA_URL).catch(() => {});
               }}
               accessibilityRole="link"
               accessibilityLabel="Terms of Use (EULA)"
