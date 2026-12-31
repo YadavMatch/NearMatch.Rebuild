@@ -1,4 +1,4 @@
-# Handoff — 28 December 2026 (updated from 20 December 2026)
+# Handoff — 31 December 2026 (updated from 28 December 2026)
 
 Written for whoever picks this up next, agent or human. It records where
 things actually stand, what is unproven, and the traps that cost time to
@@ -6,7 +6,19 @@ find. Everything here was observed directly, not inferred.
 
 If you change something listed here, update this file in the same commit.
 
-## Latest Update (28 December 2026)
+## Latest Update (31 December 2026)
+
+- **`NearMatch` `v1.2.0 (17)` + ALL 3 `NearMatch Premium` SUBSCRIPTIONS APPROVED BY APPLE & LIVE ON THE APP STORE (`Ready for Distribution`, 31 Dec 2026, 5:37 PM IST):**
+  - **Submission `77092278-859e-4395-9aad-fcea4c219e30`:** **`state: "COMPLETE"`** — all **`5 / 5` items `APPROVED`**:
+    1. **`iOS App 1.2.0` (`1.2.0 (17)`)** — `READY_FOR_SALE` / `READY_FOR_DISTRIBUTION` (`currentVersionReleaseDate: 2026-12-31T12:07:13Z` = `5:37 PM IST`, verified live via public Apple Lookup API `itunes.apple.com/lookup?id=6840116941&country=in`).
+    2. **`NearMatch Premium` Subscription Group (`22678445`)** — **`APPROVED`**.
+    3. **`NearMatch Premium Weekly` (`nearmatch.premium.weekly`, `6846990005`, ₹299/wk)** — **`APPROVED`**.
+    4. **`NearMatch Premium Monthly` (`nearmatch.premium.monthly`, `6846990725`, ₹799/mo)** — **`APPROVED`**.
+    5. **`NearMatch Premium 3 Months` (`nearmatch.premium.quarterly`, `6846991101`, ₹1,499/3mo)** — **`APPROVED`**.
+  - **Live Production Billing Pipeline Confirmed End-to-End (`31 Dec 2026, 8:08 PM IST`):** First `PRODUCTION` subscription event (`nearmatch.premium.weekly`, `amount_inr: 299.00`, `started_at: 2026-12-31T14:38:17Z`, `expires_at: 2027-01-07T14:38:17Z`) flowed cleanly through Apple StoreKit → RevenueCat → `revenuecat-webhook` (`v7`) → `apply_billing_event()` → `public.entitlements` & `public.subscription_events` with `0` errors in `public.system_events`.
+  - **Future `v1.3` Roadmap:** Didit / Persona automated ID verification + Sign in with Apple + moderator UI / photo upload screening.
+
+## Earlier Update (28 December 2026)
 
 - **Resolved Apple Dec 22 Guideline 2.1 Subscription Review Blocker + Hardened Guideline 3.1.2(c) Purchase UI (`main`, 28 Dec 2026, 6:02 AM IST):**
   - **Live App Store vs. Review State:**
