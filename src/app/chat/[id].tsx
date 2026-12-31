@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -17,10 +18,13 @@ import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
+  currentUserId,
   fetchConversation,
   getProfileSync,
+  markConversationRead,
   sendMessage,
   subscribeToConversation,
+  unmatchConversation,
 } from '@/services';
 import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
@@ -53,6 +57,9 @@ export default function ChatScreen() {
       .then((result) => {
         if (!cancelled) {
           setConversation(result ?? null);
+          if (result) {
+            markConversationRead(id).catch(() => {});
+          }
         }
       })
       .catch(() => {
@@ -74,15 +81,100 @@ export default function ChatScreen() {
   // handleSend has already re-read the thread.
   useEffect(() => {
     const unsubscribe = subscribeToConversation(id, (message) => {
+      const meId = currentUserId();
+      if (message.senderId !== meId && !message.readAt) {
+        markConversationRead(id).catch(() => {});
+      }
       setConversation((current) => {
-        if (!current || current.messages.some((m) => m.id === message.id)) {
+        if (!current) {
           return current;
+        }
+        const existingIdx = current.messages.findIndex((m) => m.id === message.id);
+        if (existingIdx !== -1) {
+          const prev = current.messages[existingIdx];
+          if (prev.readAt === message.readAt && prev.text === message.text) {
+            return current;
+          }
+          const nextMessages = [...current.messages];
+          nextMessages[existingIdx] = message;
+          return { ...current, messages: nextMessages };
         }
         return { ...current, messages: [...current.messages, message] };
       });
     });
     return unsubscribe;
   }, [id]);
+
+  const confirmUnmatch = useCallback(() => {
+    if (!conversation || !profile) {
+      return;
+    }
+    Alert.alert(
+      `Unmatch with ${profile.name}?`,
+      `This removes your match and chat history with ${profile.name}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unmatch',
+          style: 'destructive',
+          onPress: () => {
+            unmatchConversation(conversation.id)
+              .then(() => {
+                router.back();
+              })
+              .catch((e: unknown) => {
+                Alert.alert(
+                  'Could not unmatch',
+                  e instanceof Error ? e.message : 'Check your connection and try again.',
+                );
+              });
+          },
+        },
+      ],
+    );
+  }, [conversation, profile, router]);
+
+  const openChatMenu = useCallback(() => {
+    if (!profile) {
+      return;
+    }
+    Alert.alert(profile.name, 'Conversation options', [
+      {
+        text: 'View profile',
+        onPress: () => router.push(`/profile/${profile.id}`),
+      },
+      {
+        text: 'Unmatch',
+        style: 'destructive',
+        onPress: confirmUnmatch,
+      },
+      {
+        text: 'Report or block',
+        style: 'destructive',
+        onPress: () =>
+          router.push({
+            pathname: '/report/[id]',
+            params: {
+              id: profile.id,
+              context: 'conversation',
+              conversationId: conversation?.id,
+            },
+          }),
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }, [profile, router, confirmUnmatch, conversation?.id]);
+
+  const lastOwnMessageId = useMemo(() => {
+    const meId = currentUserId();
+    const list = conversation?.messages ?? [];
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      if (list[i].senderId === meId) {
+        return list[i].id;
+      }
+    }
+    return null;
+  }, [conversation?.messages]);
 
   // Title the screen with the other person, and give the conversation its own
   // report entry point. Reporting only from the profile means someone being
@@ -94,18 +186,9 @@ export default function ChatScreen() {
       headerRight: profile
         ? () => (
             <PressableScale
-              onPress={() =>
-                router.push({
-                  pathname: '/report/[id]',
-                  params: {
-                    id: profile.id,
-                    context: 'conversation',
-                    conversationId: conversation?.id,
-                  },
-                })
-              }
+              onPress={openChatMenu}
               accessibilityRole="button"
-              accessibilityLabel={`Report ${profile.name} or this conversation`}
+              accessibilityLabel={`Options for ${profile.name}`}
               style={styles.headerAction}>
               <ThemedText style={[styles.headerGlyph, { color: theme.textSecondary }]}>
                 ···
@@ -114,7 +197,7 @@ export default function ChatScreen() {
           )
         : undefined,
     });
-  }, [navigation, profile, conversation?.id, router, theme.textSecondary]);
+  }, [navigation, profile, openChatMenu, theme.textSecondary]);
 
   async function handleSend() {
     const text = draft.trim();
@@ -216,7 +299,15 @@ export default function ChatScreen() {
             </ThemedText>
           </View>
         }
-        renderItem={({ item }) => <MessageBubble message={item} senderName={profile.name} />}
+        renderItem={({ item }) => (
+          <MessageBubble
+            message={item}
+            senderName={profile.name}
+            receiptLabel={
+              item.id === lastOwnMessageId ? (item.readAt ? 'Seen' : 'Sent') : null
+            }
+          />
+        )}
       />
 
       {sendError ? (

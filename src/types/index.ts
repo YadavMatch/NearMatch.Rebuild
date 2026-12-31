@@ -69,6 +69,8 @@ export type Message = {
   text: string;
   /** ISO 8601. */
   sentAt: string;
+  /** ISO 8601 when read by the recipient, or null/undefined while unread. */
+  readAt?: string | null;
 };
 
 export type Conversation = {

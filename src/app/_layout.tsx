@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { useAuthDeepLinks } from '@/hooks/use-auth-deep-links';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useNotificationRouting } from '@/hooks/use-notification-routing';
 import { configureNotificationHandler } from '@/lib/push';
@@ -84,6 +85,7 @@ const errorStyles = StyleSheet.create({
 
 function NotificationRouter() {
   useNotificationRouting();
+  useAuthDeepLinks();
   return null;
 }
 
@@ -167,6 +169,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="welcome" options={{ headerShown: false }} />
             <Stack.Screen name="sign-in" options={{ title: '' }} />
+            <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
             <Stack.Screen
               name="profile-setup"
               options={{

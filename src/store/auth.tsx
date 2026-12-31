@@ -39,6 +39,7 @@ type AuthValue = {
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signInWithApple: () => Promise<AuthResult>;
   resetPassword: (email: string) => Promise<AuthResult>;
+  updatePassword: (newPassword: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
 };
 
@@ -152,7 +153,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isSupabaseConfigured) {
       return { ok: false, message: 'No backend is configured yet.' };
     }
-    const { error } = await supabase().auth.resetPasswordForEmail(email);
+    const { error } = await supabase().auth.resetPasswordForEmail(email, {
+      redirectTo: 'nearmatchrebuild://reset-password',
+    });
+    return error ? { ok: false, message: error.message } : { ok: true };
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword: string): Promise<AuthResult> => {
+    if (!isSupabaseConfigured) {
+      return { ok: false, message: 'No backend is configured yet.' };
+    }
+    const { error } = await supabase().auth.updateUser({ password: newPassword });
     return error ? { ok: false, message: error.message } : { ok: true };
   }, []);
 
@@ -191,9 +202,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signIn,
       signInWithApple,
       resetPassword,
+      updatePassword,
       signOut,
     }),
-    [session, ready, signUp, signIn, signInWithApple, resetPassword, signOut],
+    [session, ready, signUp, signIn, signInWithApple, resetPassword, updatePassword, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

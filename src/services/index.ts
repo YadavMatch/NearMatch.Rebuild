@@ -43,13 +43,22 @@ import {
   saveDiscoveryPreferences as supabaseSaveDiscoveryPreferences,
   savePushMarketingOptIn as supabaseSavePushMarketingOptIn,
   fetchIncomingLikes as supabaseFetchIncomingLikes,
+  rewindSwipe as supabaseRewindSwipe,
+  fetchMyDecisionsSnapshot as supabaseFetchMyDecisionsSnapshot,
   recordAgeConfirmation as supabaseRecordAge,
   currentUserId as supabaseCurrentUserId,
   hasSupabaseSession,
   supabaseService,
 } from '@/services/supabase-service';
 import type { DataService } from '@/services/types';
-import type { DiscoveryPreferences, Gender, IncomingLike, InterestedIn, Message } from '@/types';
+import type {
+  DecisionRecord,
+  DiscoveryPreferences,
+  Gender,
+  IncomingLike,
+  InterestedIn,
+  Message,
+} from '@/types';
 
 /**
  * Chosen per call, not once at startup, because it depends on whether
@@ -345,6 +354,27 @@ export async function fetchEntitlement(): Promise<boolean | null> {
   return null;
 }
 
+/** Undoes a swipe on the server when signed in; resolves `true` locally on seed data. */
+export async function rewindSwipe(profileId: string): Promise<boolean> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    return supabaseRewindSwipe(profileId);
+  }
+  return true;
+}
+
+/** Loads the signed-in member's own swipes & blocks from Postgres, or null when signed out. */
+export async function fetchMyDecisionsSnapshot(): Promise<{
+  liked: string[];
+  passed: string[];
+  blocked: string[];
+  history: DecisionRecord[];
+} | null> {
+  if (isSupabaseConfigured && hasSupabaseSession()) {
+    return supabaseFetchMyDecisionsSnapshot();
+  }
+  return null;
+}
+
 export const fetchDeck: DataService['fetchDeck'] = (ids) => service().fetchDeck(ids);
 export const fetchProfile: DataService['fetchProfile'] = (id) => service().fetchProfile(id);
 export const getProfileSync: DataService['getProfileSync'] = (id) => service().getProfileSync(id);
@@ -358,6 +388,10 @@ export const fetchConversations: DataService['fetchConversations'] = (blocked) =
 export const fetchConversation: DataService['fetchConversation'] = (id) =>
   service().fetchConversation(id);
 export const sendMessage: DataService['sendMessage'] = (id, text) => service().sendMessage(id, text);
+export const markConversationRead: DataService['markConversationRead'] = (id) =>
+  service().markConversationRead(id);
+export const unmatchConversation: DataService['unmatchConversation'] = (id) =>
+  service().unmatchConversation(id);
 export const createConversation: DataService['createConversation'] = (id) =>
   service().createConversation(id);
 export const resetConversations: DataService['resetConversations'] = () =>

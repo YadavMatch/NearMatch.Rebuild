@@ -35,6 +35,10 @@ export interface DataService {
   fetchConversations(blockedIds: string[]): Promise<Conversation[]>;
   fetchConversation(id: string): Promise<Conversation | undefined>;
   sendMessage(conversationId: string, text: string): Promise<Message>;
+  /** Marks incoming unread messages in `conversationId` as read. */
+  markConversationRead(conversationId: string): Promise<void>;
+  /** Ends a match and removes its conversation without blocking the other member. */
+  unmatchConversation(conversationId: string): Promise<void>;
   /** Starts a conversation after a match, or returns the existing one. */
   createConversation(profileId: string): Promise<Conversation | undefined>;
   /** Clears saved conversations. Used by the reset action in Settings. */

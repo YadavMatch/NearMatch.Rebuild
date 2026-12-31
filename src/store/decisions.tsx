@@ -22,10 +22,12 @@ import { getLivePremiumStatus } from '@/lib/purchases';
 import {
   blockUser,
   fetchEntitlement,
+  fetchMyDecisionsSnapshot,
   registerLike,
   registerPass,
   registerSuperLike,
   resetConversations,
+  rewindSwipe,
   submitReport,
 } from '@/services';
 import { useAppConfig } from '@/store/app-config';
@@ -100,6 +102,13 @@ type Action =
   | { type: 'ageConfirmed'; dateOfBirth: string }
   | { type: 'underage' }
   | { type: 'setPremium'; premium: boolean }
+  | {
+      type: 'syncedFromServer';
+      liked: string[];
+      passed: string[];
+      blocked: string[];
+      history: DecisionRecord[];
+    }
   | { type: 'reset'; clearConsent?: boolean };
 
 /** Adds an id to a list without duplicating it. */
@@ -169,6 +178,14 @@ function reducer(state: State, action: Action): State {
       return { ...state, underageBlockedAt: new Date().toISOString(), ageConfirmedAt: null };
     case 'setPremium':
       return { ...state, premium: action.premium };
+    case 'syncedFromServer':
+      return {
+        ...state,
+        liked: action.liked,
+        passed: action.passed,
+        blocked: action.blocked,
+        history: action.history,
+      };
     case 'seenWelcome':
       return { ...state, seenWelcome: true };
     case 'showWelcome':
@@ -445,9 +462,22 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     Promise.all([
       fetchEntitlement().catch(() => null),
       getLivePremiumStatus(user.id).catch(() => null),
-    ]).then(([serverPremium, storePremium]) => {
-      if (!cancelled && (serverPremium !== null || storePremium !== null)) {
+      fetchMyDecisionsSnapshot().catch(() => null),
+    ]).then(([serverPremium, storePremium, serverDecisions]) => {
+      if (cancelled) {
+        return;
+      }
+      if (serverPremium !== null || storePremium !== null) {
         dispatch({ type: 'setPremium', premium: Boolean(serverPremium || storePremium) });
+      }
+      if (serverDecisions) {
+        dispatch({
+          type: 'syncedFromServer',
+          liked: serverDecisions.liked,
+          passed: serverDecisions.passed,
+          blocked: serverDecisions.blocked,
+          history: serverDecisions.history,
+        });
       }
     });
     return () => {
@@ -487,6 +517,13 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<DecisionsValue>(() => {
     const excludedIds = [...new Set([...state.liked, ...state.passed, ...state.blocked])];
     const last = state.history.at(-1);
+    const canUndo = Boolean(
+      last &&
+        !state.blocked.includes(last.profileId) &&
+        (last.decision === 'pass' ||
+          state.premium ||
+          Date.now() - new Date(last.at).getTime() < 5 * 60_000),
+    );
 
     // Counted from the start of the UTC day, matching Postgres `date_trunc('day', now())`.
     const startOfDay = new Date();
@@ -499,7 +536,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       state,
       excludedIds,
       isBlocked: (profileId: string) => state.blocked.includes(profileId),
-      canUndo: state.history.length > 0,
+      canUndo,
       likesUsedToday,
       likesRemaining: state.premium ? null : Math.max(0, dailyLikeCap - likesUsedToday),
       canLike: state.premium || likesUsedToday < dailyLikeCap,
@@ -509,13 +546,29 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       superLike,
       pass,
       undo: () => {
-        if (!last) {
+        if (!last || !canUndo) {
           return undefined;
         }
+        const targetId = last.profileId;
         dispatch({ type: 'undone' });
-        // Blocked people stay gone, so there is nothing for the deck to
-        // restore in that case.
-        return state.blocked.includes(last.profileId) ? undefined : last.profileId;
+        rewindSwipe(targetId)
+          .then((ok) => {
+            if (!ok) {
+              return fetchMyDecisionsSnapshot().then((snap) => {
+                if (snap) {
+                  dispatch({
+                    type: 'syncedFromServer',
+                    liked: snap.liked,
+                    passed: snap.passed,
+                    blocked: snap.blocked,
+                    history: snap.history,
+                  });
+                }
+              });
+            }
+          })
+          .catch(() => {});
+        return targetId;
       },
       completeWelcome,
       showWelcomeAgain,

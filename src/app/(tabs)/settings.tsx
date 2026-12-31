@@ -259,6 +259,11 @@ export default function SettingsScreen() {
 
           <SettingsSection title="ABOUT">
             <SettingsRow
+              emoji="💌"
+              label={`Invite friends to ${APP_NAME}`}
+              onPress={() => router.push('/invite')}
+            />
+            <SettingsRow
               emoji="✨"
               label={`About ${APP_NAME} & Founder`}
               onPress={() => router.push('/about')}

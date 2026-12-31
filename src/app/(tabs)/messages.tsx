@@ -101,8 +101,10 @@ export default function MessagesScreen() {
               }
 
               const last = item.messages.at(-1);
+              const isMine = last ? last.senderId === currentUserId() : false;
+              const isUnread = Boolean(last && !isMine && !last.readAt);
               const preview = last
-                ? `${last.senderId === currentUserId() ? 'You: ' : ''}${last.text}`
+                ? `${isMine ? 'You: ' : ''}${last.text}`
                 : 'You matched — say hello';
 
               return (
@@ -124,12 +126,20 @@ export default function MessagesScreen() {
                       {profile.verified ? <VerifiedBadge size={18} /> : null}
                     </View>
                     <ThemedText
-                      style={[styles.preview, { color: theme.textSecondary }]}
+                      style={[
+                        styles.preview,
+                        { color: isUnread ? theme.text : theme.textSecondary },
+                        isUnread && styles.previewUnread,
+                      ]}
                       numberOfLines={1}>
                       {preview}
                     </ThemedText>
                   </View>
-                  <ThemedText style={[styles.more, { color: theme.textSecondary }]}>···</ThemedText>
+                  {isUnread ? (
+                    <View style={[styles.unreadDot, { backgroundColor: theme.accent }]} />
+                  ) : (
+                    <ThemedText style={[styles.more, { color: theme.textSecondary }]}>···</ThemedText>
+                  )}
                 </PressableScale>
               );
             }}
@@ -194,6 +204,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.rounded,
     fontSize: 16,
     fontWeight: '500',
+  },
+  previewUnread: {
+    fontWeight: '700',
+  },
+  unreadDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
   },
   more: {
     fontSize: 20,

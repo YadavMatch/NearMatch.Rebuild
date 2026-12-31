@@ -18,6 +18,8 @@ import type { DataService, LikeResult, ReportContext } from '@/services/types';
 import type {
   Conversation,
   CurrentUser,
+  Decision,
+  DecisionRecord,
   DiscoveryPreferences,
   Gender,
   IncomingLike,
@@ -474,6 +476,18 @@ export function subscribeToConversation(
         onMessage(toMessage(payload.new as MessageRow));
       },
     )
+    .on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'messages',
+        filter: `match_id=eq.${conversationId}`,
+      },
+      (payload) => {
+        onMessage(toMessage(payload.new as MessageRow));
+      },
+    )
     .subscribe();
 
   return () => {
@@ -493,6 +507,9 @@ export function subscribeToMyMessages(onChange: () => void): () => void {
   const channel = client
     .channel('messages:mine')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => {
+      onChange();
+    })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages' }, () => {
       onChange();
     })
     .subscribe();
@@ -841,6 +858,7 @@ type MessageRow = {
   sender_id: string;
   body: string;
   created_at: string;
+  read_at?: string | null;
 };
 
 function toMessage(row: MessageRow): Message {
@@ -850,6 +868,7 @@ function toMessage(row: MessageRow): Message {
     senderId: row.sender_id,
     text: row.body,
     sentAt: row.created_at,
+    readAt: row.read_at ?? null,
   };
 }
 
@@ -868,7 +887,7 @@ async function loadConversations(): Promise<Conversation[]> {
   const ids = (matches as MatchRow[]).map((m) => m.id);
   const { data: messages } = await client
     .from('messages')
-    .select('id, match_id, sender_id, body, created_at')
+    .select('id, match_id, sender_id, body, created_at, read_at')
     .in('match_id', ids)
     .order('created_at');
 
@@ -957,6 +976,73 @@ async function recordSwipe(
     .maybeSingle();
 
   return data ? { matched: true, conversationId: data.id } : { matched: false };
+}
+
+/**
+ * Undoes a swipe on the server via `rewind_swipe(uuid)` (migration 0030) so
+ * re-swiping the restored card never collides with `(actor_id, target_id)`.
+ */
+export async function rewindSwipe(profileId: string): Promise<boolean> {
+  const { data, error } = await supabase().rpc('rewind_swipe', { p_target: profileId });
+  if (error) {
+    return false;
+  }
+  return Boolean(data);
+}
+
+/**
+ * Hydrates the signed-in member's own swipes (`You Liked`, passes, and today's
+ * daily like quota history) plus blocks from Postgres so signing out or
+ * switching devices never wipes `You Liked` or desyncs `likesRemaining`.
+ */
+export async function fetchMyDecisionsSnapshot(): Promise<{
+  liked: string[];
+  passed: string[];
+  blocked: string[];
+  history: DecisionRecord[];
+}> {
+  const me = requireUser();
+  const client = supabase();
+
+  const [swipesRes, blocksRes] = await Promise.all([
+    client
+      .from('swipes')
+      .select('target_id, decision, created_at')
+      .eq('actor_id', me)
+      .order('created_at', { ascending: true })
+      .limit(300),
+    client.from('blocks').select('blocked_id').eq('blocker_id', me),
+  ]);
+
+  const liked: string[] = [];
+  const passed: string[] = [];
+  const history: DecisionRecord[] = [];
+
+  for (const row of (swipesRes.data ?? []) as {
+    target_id: string;
+    decision: Decision;
+    created_at: string;
+  }[]) {
+    if (row.decision === 'pass') {
+      if (!passed.includes(row.target_id)) passed.push(row.target_id);
+    } else if (!liked.includes(row.target_id)) {
+      liked.push(row.target_id);
+    }
+    history.push({
+      profileId: row.target_id,
+      decision: row.decision,
+      at: row.created_at,
+    });
+  }
+
+  const blocked = ((blocksRes.data ?? []) as { blocked_id: string }[]).map((b) => b.blocked_id);
+  for (const blockedId of blocked) {
+    if (!passed.includes(blockedId)) {
+      passed.push(blockedId);
+    }
+  }
+
+  return { liked, passed, blocked, history };
 }
 
 /**
@@ -1074,7 +1160,7 @@ export const supabaseService: DataService = {
     const { data, error } = await supabase()
       .from('messages')
       .insert({ match_id: conversationId, sender_id: me, body: text })
-      .select('id, match_id, sender_id, body, created_at')
+      .select('id, match_id, sender_id, body, created_at, read_at')
       .single();
     if (error || !data) {
       // 0014 caps sending in the database, so this is the server refusing
@@ -1087,6 +1173,24 @@ export const supabaseService: DataService = {
       throw new Error(error?.message ?? 'Message failed to send.');
     }
     return toMessage(data as MessageRow);
+  },
+
+  async markConversationRead(conversationId: string): Promise<void> {
+    const me = requireUser();
+    await supabase()
+      .from('messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('match_id', conversationId)
+      .neq('sender_id', me)
+      .is('read_at', null);
+  },
+
+  async unmatchConversation(conversationId: string): Promise<void> {
+    requireUser();
+    const { error } = await supabase().from('matches').delete().eq('id', conversationId);
+    if (error) {
+      throw new Error(error.message);
+    }
   },
 
   async createConversation(profileId: string): Promise<Conversation | undefined> {

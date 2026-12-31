@@ -163,6 +163,32 @@ export const seedService: DataService = {
     return message;
   },
 
+  async markConversationRead(conversationId: string): Promise<void> {
+    const all = await loadConversations();
+    const conversation = all.find((c) => c.id === conversationId);
+    if (!conversation) {
+      return;
+    }
+    const now = new Date().toISOString();
+    let changed = false;
+    for (const msg of conversation.messages) {
+      if (msg.senderId !== CURRENT_USER_ID && !msg.readAt) {
+        msg.readAt = now;
+        changed = true;
+      }
+    }
+    if (changed) {
+      persistConversations();
+    }
+  },
+
+  async unmatchConversation(conversationId: string): Promise<void> {
+    const all = await loadConversations();
+    conversations = all.filter((c) => c.id !== conversationId);
+    persistConversations();
+    await delay(100);
+  },
+
   createConversation,
 
   async resetConversations(): Promise<void> {
