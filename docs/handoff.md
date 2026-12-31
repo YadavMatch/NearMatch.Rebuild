@@ -8,6 +8,10 @@ If you change something listed here, update this file in the same commit.
 
 ## Latest Update (31 December 2026)
 
+- **Native Sign in with Apple Implemented & Verified on `feature/v1.3-apple-signin` (`31 Dec 2026, 10:06 PM IST`):**
+  - Installed `expo-apple-authentication@~58.0.3`, bumped `app.json` `"version"` to `"1.3.0"`, set `ios.usesAppleSignIn: true`, and added `"expo-apple-authentication"` plugin (kept on `feature/v1.3-apple-signin` so `main` stays OTA-compatible with live `v1.2.0 (17)`).
+  - Implemented [`src/lib/apple-auth.ts`](../src/lib/apple-auth.ts), [`src/components/apple-sign-in-button.tsx`](../src/components/apple-sign-in-button.tsx) (`ASAuthorizationAppleIDButton`, Guideline 4.8-compliant `WHITE`/`BLACK` variants, silent `ERR_REQUEST_CANCELED`), `signInWithApple()` (`supabase.auth.signInWithIdToken` + first-sign-in `fullName` metadata persistence + iOS revocation sign-out listener) in [`src/store/auth.tsx`](../src/store/auth.tsx), 1-tap Apple CTA on [`src/app/welcome.tsx`](../src/app/welcome.tsx) & [`src/app/sign-in.tsx`](../src/app/sign-in.tsx), and Apple `given_name` pre-fill in [`src/components/profile-form.tsx`](../src/components/profile-form.tsx).
+  - Verified Apple Developer Bundle ID `com.nearmatch.rebuild` (`A38MWCC92U`) already carries `APPLE_ID_AUTH` capability, Supabase GoTrue `/auth/v1/settings` reports `external.apple: true`, `tsc --noEmit` (`0` errors), ESLint (`0` errors/warnings), and clean iOS Hermes bundle export (`1,907` modules, `7 MB`).
 - **`NearMatch` `v1.2.0 (17)` + ALL 3 `NearMatch Premium` SUBSCRIPTIONS APPROVED BY APPLE & LIVE ON THE APP STORE (`Ready for Distribution`, 31 Dec 2026, 5:37 PM IST):**
   - **Submission `77092278-859e-4395-9aad-fcea4c219e30`:** **`state: "COMPLETE"`** — all **`5 / 5` items `APPROVED`**:
     1. **`iOS App 1.2.0` (`1.2.0 (17)`)** — `READY_FOR_SALE` / `READY_FOR_DISTRIBUTION` (`currentVersionReleaseDate: 2026-12-31T12:07:13Z` = `5:37 PM IST`, verified live via public Apple Lookup API `itunes.apple.com/lookup?id=6840116941&country=in`).

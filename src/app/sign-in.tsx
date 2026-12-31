@@ -20,9 +20,11 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppleSignInButton } from '@/components/apple-sign-in-button';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchCurrentUser, needsProfileSetup, recordAgeConfirmation } from '@/services';
 import { useAuth } from '@/store/auth';
@@ -32,10 +34,11 @@ type Mode = 'signup' | 'signin' | 'reset';
 
 export default function SignInScreen() {
   const theme = useTheme();
+  const colorScheme = useColorScheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: string }>();
-  const { signIn, signUp, resetPassword, enabled } = useAuth();
+  const { signIn, signUp, signInWithApple, resetPassword, enabled } = useAuth();
   const { completeWelcome, state } = useDecisions();
 
   const [mode, setMode] = useState<Mode>(params.mode === 'signup' ? 'signup' : 'signin');
@@ -123,6 +126,33 @@ export default function SignInScreen() {
       }
     }
 
+    setBusy(false);
+    await completeWelcome().catch(() => {});
+    setPendingDest(goToSetup ? '/profile-setup' : '/(tabs)');
+  }
+
+  async function submitApple() {
+    if (busy || !enabled) {
+      return;
+    }
+    Keyboard.dismiss();
+    setBusy(true);
+    setError(null);
+    const result = await signInWithApple();
+    if (!result.ok) {
+      setBusy(false);
+      if (!result.cancelled && result.message) {
+        setError(result.message);
+      }
+      return;
+    }
+
+    if (state.dateOfBirth && state.ageConfirmedAt) {
+      await recordAgeConfirmation(state.dateOfBirth, state.ageConfirmedAt).catch(() => {});
+    }
+
+    const me = await fetchCurrentUser().catch(() => null);
+    const goToSetup = !me || needsProfileSetup(me.name);
     setBusy(false);
     await completeWelcome().catch(() => {});
     setPendingDest(goToSetup ? '/profile-setup' : '/(tabs)');
@@ -226,6 +256,26 @@ export default function SignInScreen() {
               No backend is configured in this build, so accounts cannot be created. Go back and
               choose “Skip for now” to look around with sample data.
             </ThemedText>
+          </View>
+        ) : null}
+
+        {enabled && !isReset && Platform.OS === 'ios' ? (
+          <View style={styles.appleSection}>
+            <AppleSignInButton
+              variant={colorScheme === 'dark' ? 'white' : 'black'}
+              intent={isSignUp ? 'signup' : 'signin'}
+              disabled={busy}
+              onPress={() => {
+                submitApple().catch(() => {});
+              }}
+            />
+            <View style={styles.dividerRow}>
+              <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                or continue with email
+              </ThemedText>
+              <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+            </View>
           </View>
         ) : null}
 
@@ -396,6 +446,16 @@ const styles = StyleSheet.create({
   heading: { marginBottom: Spacing.one },
   body: { lineHeight: 22 },
   notice: { padding: Spacing.three, borderRadius: Radius.md },
+  appleSection: { gap: Spacing.three },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  dividerLine: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
   field: { gap: Spacing.one },
   input: {
     minHeight: 50,

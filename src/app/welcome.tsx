@@ -6,18 +6,25 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppleSignInButton } from '@/components/apple-sign-in-button';
 import { PressableScale } from '@/components/pressable-scale';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, LOGO_FONT, Radius, Spacing } from '@/constants/theme';
+import { fetchCurrentUser, needsProfileSetup, recordAgeConfirmation } from '@/services';
 import { useAppConfig } from '@/store/app-config';
+import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const { config } = useAppConfig();
+  const { signInWithApple, enabled: authEnabled } = useAuth();
   const { state, completeWelcome } = useDecisions();
   const [skipping, setSkipping] = useState(false);
+  const [appleBusy, setAppleBusy] = useState(false);
+  const [appleError, setAppleError] = useState<string | null>(null);
+  const [pendingDest, setPendingDest] = useState<'/profile-setup' | '/(tabs)' | null>(null);
 
   // Reduced motion keeps the fade — it explains that content arrived — and
   // drops the upward travel.
@@ -31,6 +38,41 @@ export default function WelcomeScreen() {
       router.replace('/(tabs)');
     }
   }, [skipping, state.seenWelcome, router]);
+
+  useEffect(() => {
+    if (!pendingDest) {
+      return;
+    }
+    if (pendingDest === '/profile-setup' || state.seenWelcome) {
+      router.replace(pendingDest);
+    }
+  }, [pendingDest, state.seenWelcome, router]);
+
+  async function handleAppleSignIn() {
+    if (appleBusy || !authEnabled) {
+      return;
+    }
+    setAppleBusy(true);
+    setAppleError(null);
+    const result = await signInWithApple();
+    if (!result.ok) {
+      setAppleBusy(false);
+      if (!result.cancelled && result.message) {
+        setAppleError(result.message);
+      }
+      return;
+    }
+
+    if (state.dateOfBirth && state.ageConfirmedAt) {
+      await recordAgeConfirmation(state.dateOfBirth, state.ageConfirmedAt).catch(() => {});
+    }
+
+    const me = await fetchCurrentUser().catch(() => null);
+    const goToSetup = !me || needsProfileSetup(me.name);
+    setAppleBusy(false);
+    await completeWelcome().catch(() => {});
+    setPendingDest(goToSetup ? '/profile-setup' : '/(tabs)');
+  }
 
   // "Skip for now" browses on sample data without an account. The two
   // account buttons go to the real thing.
@@ -100,8 +142,26 @@ export default function WelcomeScreen() {
         </View>
 
         <Animated.View entering={entrance(460)} style={styles.actions}>
+          {authEnabled ? (
+            <AppleSignInButton
+              variant="white"
+              intent="continue"
+              disabled={appleBusy}
+              onPress={() => {
+                handleAppleSignIn().catch(() => {});
+              }}
+            />
+          ) : null}
+
+          {appleError ? (
+            <ThemedText type="small" style={styles.appleError} accessibilityLiveRegion="polite">
+              {appleError}
+            </ThemedText>
+          ) : null}
+
           <PressableScale
             onPress={() => router.push('/sign-in?mode=signup')}
+            disabled={appleBusy}
             accessibilityRole="button"
             accessibilityLabel="Create an account"
             style={[styles.button, styles.primaryButton]}>
@@ -226,5 +286,10 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.75)',
     textAlign: 'center',
     paddingHorizontal: Spacing.three,
+  },
+  appleError: {
+    color: '#FFD2C6',
+    textAlign: 'center',
+    paddingHorizontal: Spacing.two,
   },
 });

@@ -42,6 +42,7 @@ import {
   saveMyPrompts,
   updateMyProfile,
 } from '@/services';
+import { useAuth } from '@/store/auth';
 import { useDecisions } from '@/store/decisions';
 
 const EMOJI_CHOICES = ['🌸', '🍜', '🐕', '📚', '🎨', '🏃', '🎧', '🌙', '🌉', '🌿', '📷', '🎸'];
@@ -75,6 +76,7 @@ export function ProfileForm({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const { state } = useDecisions();
 
   const [loaded, setLoaded] = useState(false);
@@ -120,9 +122,18 @@ export function ProfileForm({
         }
         setLoadFailed(false);
         setServerAge(me.age);
-        // The placeholder is not a name anyone chose, so it starts empty
-        // rather than making them delete it first.
-        setName(me.name === PLACEHOLDER_NAME ? '' : me.name);
+        // The placeholder is not a name anyone chose, so start empty — unless
+        // Sign in with Apple provided a first name on initial authorization.
+        const metaGiven =
+          typeof user?.user_metadata?.given_name === 'string'
+            ? user.user_metadata.given_name.trim()
+            : '';
+        const metaFull =
+          typeof user?.user_metadata?.full_name === 'string'
+            ? user.user_metadata.full_name.trim().split(/\s+/)[0] ?? ''
+            : '';
+        const suggestedName = metaGiven || metaFull;
+        setName(me.name === PLACEHOLDER_NAME ? suggestedName : me.name);
         setJobTitle(me.jobTitle);
         setLocation(me.location);
         setBio(me.bio);
@@ -167,7 +178,7 @@ export function ProfileForm({
     return () => {
       cancelled = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, user?.user_metadata?.full_name, user?.user_metadata?.given_name]);
 
   /** Uploads immediately into the member's 6-slot private gallery. */
   async function pickPhoto() {

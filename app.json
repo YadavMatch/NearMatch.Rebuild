@@ -2,7 +2,7 @@
   "expo": {
     "name": "NearMatch",
     "slug": "nearmatch-rebuild",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "nearmatchrebuild",
@@ -10,6 +10,7 @@
     "ios": {
       "bundleIdentifier": "com.nearmatch.rebuild",
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -59,7 +60,8 @@
         }
       ],
       "./plugins/disable-sandboxing.js",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

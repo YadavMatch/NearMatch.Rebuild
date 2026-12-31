@@ -17,12 +17,15 @@ import {
   type ReactNode,
 } from 'react';
 
+import { requestAppleCredential, subscribeAppleCredentialRevoked } from '@/lib/apple-auth';
 import { configurePurchases, logoutPurchases } from '@/lib/purchases';
 import { unregisterPush } from '@/lib/push';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { setCurrentUserId } from '@/services/supabase-service';
 
-type AuthResult = { ok: true; needsEmailConfirmation?: boolean } | { ok: false; message: string };
+type AuthResult =
+  | { ok: true; needsEmailConfirmation?: boolean }
+  | { ok: false; cancelled?: boolean; message: string };
 
 type AuthValue = {
   /** Null until `ready`, and null afterwards when nobody is signed in. */
@@ -34,6 +37,7 @@ type AuthValue = {
   enabled: boolean;
   signUp: (email: string, password: string) => Promise<AuthResult>;
   signIn: (email: string, password: string) => Promise<AuthResult>;
+  signInWithApple: () => Promise<AuthResult>;
   resetPassword: (email: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
 };
@@ -109,6 +113,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error ? { ok: false, message: error.message } : { ok: true };
   }, []);
 
+  const signInWithApple = useCallback(async (): Promise<AuthResult> => {
+    if (!isSupabaseConfigured) {
+      return { ok: false, message: 'No backend is configured yet.' };
+    }
+    const apple = await requestAppleCredential();
+    if (!apple.ok) {
+      return { ok: false, cancelled: apple.cancelled, message: apple.message };
+    }
+
+    const client = supabase();
+    const { error } = await client.auth.signInWithIdToken({
+      provider: 'apple',
+      token: apple.identityToken,
+    });
+    if (error) {
+      return { ok: false, message: error.message };
+    }
+
+    // Apple only provides the user's name on the very first sign-in. Persist it
+    // in auth user_metadata so ProfileForm can pre-populate their first name.
+    if (apple.fullName || apple.givenName || apple.familyName) {
+      await client.auth
+        .updateUser({
+          data: {
+            full_name: apple.fullName,
+            given_name: apple.givenName,
+            family_name: apple.familyName,
+          },
+        })
+        .catch(() => {});
+    }
+
+    return { ok: true };
+  }, []);
+
   const resetPassword = useCallback(async (email: string): Promise<AuthResult> => {
     if (!isSupabaseConfigured) {
       return { ok: false, message: 'No backend is configured yet.' };
@@ -128,6 +167,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase().auth.signOut().catch(() => {});
   }, []);
 
+  // If the member revokes NearMatch's Apple ID access in iOS Settings while
+  // signed in with Apple, end the local session cleanly.
+  useEffect(() => {
+    const providers = (session?.user?.app_metadata?.providers as string[] | undefined) ?? [];
+    const isAppleSession =
+      session?.user?.app_metadata?.provider === 'apple' || providers.includes('apple');
+    if (!isAppleSession) {
+      return;
+    }
+    return subscribeAppleCredentialRevoked(() => {
+      signOut().catch(() => {});
+    });
+  }, [session?.user, signOut]);
+
   const value = useMemo<AuthValue>(
     () => ({
       session,
@@ -136,10 +189,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       enabled: isSupabaseConfigured,
       signUp,
       signIn,
+      signInWithApple,
       resetPassword,
       signOut,
     }),
-    [session, ready, signUp, signIn, resetPassword, signOut],
+    [session, ready, signUp, signIn, signInWithApple, resetPassword, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
