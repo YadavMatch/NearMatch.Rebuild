@@ -59,7 +59,7 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function normalizeStore(raw: string | null | undefined): string {
+function normalizeStore(raw: string | null | undefined): string | null {
   switch ((raw ?? '').toUpperCase()) {
     case 'APP_STORE':
     case 'MAC_APP_STORE':
@@ -69,13 +69,14 @@ function normalizeStore(raw: string | null | undefined): string {
     case 'STRIPE':
       return 'stripe';
     default:
-      return 'apple';
+      return null;
   }
 }
 
 function toIso(ms: number | null | undefined, fallbackNow = false): string | null {
   if (typeof ms === 'number' && Number.isFinite(ms) && ms > 0) {
-    return new Date(ms).toISOString();
+    const date = new Date(ms);
+    if (Number.isFinite(date.getTime())) return date.toISOString();
   }
   return fallbackNow ? new Date().toISOString() : null;
 }
@@ -109,7 +110,7 @@ Deno.serve(async (req) => {
   }
 
   const event = payload?.event;
-  const eventType = (event?.type ?? '').toUpperCase();
+  const eventType = typeof event?.type === 'string' ? event.type.toUpperCase() : '';
   if (!event || !eventType) {
     return json(400, { error: 'Missing event payload.' });
   }
@@ -135,7 +136,8 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const store = normalizeStore(event.store);
+  const store = normalizeStore(typeof event.store === 'string' ? event.store : null);
+  const environment = typeof event.environment === 'string' ? event.environment.toUpperCase() : '';
   const planId = event.product_id ?? 'nearmatch.premium.unknown';
   const startedAt = toIso(event.purchased_at_ms, true)!;
   const expiresAt = toIso(event.expiration_at_ms, false);
@@ -145,7 +147,7 @@ Deno.serve(async (req) => {
   // test transaction (`2000001281521268`) so `app.review@nearmatch.in` stays expired
   // until a fresh Sandbox purchase is initiated during App Review.
   if (
-    (event.environment ?? '').toUpperCase() === 'SANDBOX' &&
+    environment === 'SANDBOX' &&
     (event.original_transaction_id === '2000001281521268' ||
       event.transaction_id === '2000001281521268')
   ) {
@@ -189,19 +191,60 @@ Deno.serve(async (req) => {
     return json(200, { ok: true, ignored: eventType });
   }
 
-  if (!event.id) return json(400, { error: 'Missing provider event ID' });
+  if (typeof event.id !== 'string' || !event.id.trim()) {
+    return json(400, { error: 'Missing provider event ID' });
+  }
+  if (environment !== 'SANDBOX' && environment !== 'PRODUCTION') {
+    return json(400, { error: 'Missing or unsupported billing environment' });
+  }
+  if (!store) {
+    return json(400, { error: 'Missing or unsupported billing store' });
+  }
+  const eventTime = toIso(event.event_timestamp_ms);
+  if (!eventTime) return json(400, { error: 'Invalid provider event timestamp' });
+
+  // NearMatch sells time-limited memberships, not lifetime access. In the database,
+  // a NULL expiry means permanent Premium; never let a malformed or unrelated
+  // provider event create that entitlement. Keep legacy quarterly memberships
+  // valid when RevenueCat still associates them with the Premium entitlement.
+  if (shouldGrant && (!Array.isArray(event.entitlement_ids) ||
+      !event.entitlement_ids.includes('premium'))) {
+    return json(200, { ok: true, ignored: 'not_premium_entitlement' });
+  }
+  if (shouldGrant && (!expiresAt || !toIso(event.purchased_at_ms) ||
+      Date.parse(expiresAt) <= Date.parse(startedAt))) {
+    return json(400, { error: 'Invalid subscription expiry' });
+  }
+  // An event for another entitlement must not revoke a Premium subscription.
+  // Legacy cancellation/expiration events without entitlement IDs may still
+  // reference a known Premium product (including its Google base-plan suffix).
+  const knownPremiumProducts = new Set([
+    'nearmatch.premium.weekly', 'nearmatch.premium.monthly',
+    'nearmatch.premium.twomonth', 'nearmatch.premium.quarterly',
+    'nearmatch.premium.weekly:weekly', 'nearmatch.premium.monthly:monthly',
+    'nearmatch.premium.twomonth:two-month',
+  ]);
+  if (Array.isArray(event.entitlement_ids)
+      ? !event.entitlement_ids.includes('premium')
+      : !knownPremiumProducts.has(planId)) {
+    return json(200, { ok: true, ignored: 'not_premium_entitlement' });
+  }
   const isRevenueEvent =
     ledgerEventType === 'started' ||
     ledgerEventType === 'renewed' ||
     ledgerEventType === 'refunded';
-  const currency = event.currency?.toUpperCase() ?? null;
+  const currency = typeof event.currency === 'string' ? event.currency.toUpperCase() : null;
+  if (event.price_in_purchased_currency != null &&
+      (typeof event.price_in_purchased_currency !== 'number' || !Number.isFinite(event.price_in_purchased_currency))) {
+    return json(400, { error: 'Invalid purchase amount' });
+  }
   const amount = isRevenueEvent ? Math.abs(event.price_in_purchased_currency ?? 0) : 0;
   const { data, error } = await admin.rpc('apply_billing_event', {
     payload: {
       operation: shouldGrant ? 'grant' : shouldRevoke ? 'revoke' : 'log',
       provider_event_id: event.id,
-      event_time: toIso(event.event_timestamp_ms, true),
-      environment: event.environment,
+      event_time: eventTime,
+      environment,
       user_id: userId,
       event_type: ledgerEventType,
       plan_id: planId,

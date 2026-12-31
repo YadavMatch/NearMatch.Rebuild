@@ -1,7 +1,7 @@
 
 # Deploy to production
 #
-# Builds and submits to the app stores, or sends an over-the-air update when there are no native changes.
+# Manually builds/submits to the app stores or publishes an OTA update after release approval.
 # Learn more: https://docs.expo.dev/eas/workflows/examples/deploy-to-production/
 #
 # Created by EAS CLI v27.11.0
@@ -9,12 +9,21 @@
 name: Deploy to production
 
 on:
-  push:
-    branches: ['main']
+  workflow_dispatch:
+    inputs:
+      release_approved:
+        type: choice
+        required: true
+        description: 'Only select approved after the release owner has explicitly authorized this production deployment.'
+        options:
+          - not-approved
+          - approved
+        default: not-approved
 
 jobs:
   fingerprint:
     name: Fingerprint
+    if: ${{ inputs.release_approved == 'approved' }}
     type: fingerprint
   get_ios_build:
     name: Check for existing ios build
