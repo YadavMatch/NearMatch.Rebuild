@@ -1,3 +1,4 @@
+import { PauseControls } from '@/components/pause-controls';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
@@ -25,7 +26,7 @@ import { useDecisions } from '@/store/decisions';
 export default function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { state, reset, showWelcomeAgain } = useDecisions();
+  const { state, membership, reset, showWelcomeAgain } = useDecisions();
   const { user, enabled: authEnabled, signOut } = useAuth();
   const [deleting, setDeleting] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
@@ -172,7 +173,8 @@ export default function SettingsScreen() {
             </SettingsSection>
           ) : null}
 
-          {user && (state.premium || isPurchasesConfigured) ? (
+          {user && <PauseControls key={user.id} />}
+          {user && !membership?.paused && (state.premium || isPurchasesConfigured) ? (
             <SettingsSection title="MEMBERSHIP">
               <SettingsRow
                 emoji="👑"

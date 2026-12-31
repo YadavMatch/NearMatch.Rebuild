@@ -324,3 +324,15 @@ Production backend flow after applying 0023–0027 (requires the admin portal's 
 - Database health checks run every 15 minutes. The admin project runs a daily audit and Apple report sync.
 
 Verified typecheck, lint, Expo Doctor 20/20, dependency check, workflow validation and iOS Hermes export. SQL tests under supabase/tests roll back their fixtures. Production previews passed for all four audiences. Still pending real purchase and device delivery tests, mobile release, and authenticated device QA.
+
+## 2026-12-31 · feature/v1.3-apple-signin · Member pauses
+
+Settings → Pause & Resume → my_membership → member_pauses → discovery filters and benefit_access.
+Premium tab → pause or resume benefits → same authenticated RPC.
+Store webhook → entitlements → roll_benefit_time → updated access balance.
+
+Migration 0031 deployed. Discovery suppression is independent of profile eligibility.
+Frozen time persists through normal expiry, paid extensions add time, and early revocation removes the revoked remainder.
+The store still bills and the admin expiry date remains the store term. Store management stays separate.
+No customer account was paused for testing. Run scripts/check-pauses.cjs with @electric-sql/pglite installed in a test environment.
+Typecheck, lint, isolated PostgreSQL timing tests and iOS export passed. Pending device tests with sandbox purchases, signed build and release.

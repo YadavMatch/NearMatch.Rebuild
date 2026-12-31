@@ -1,3 +1,4 @@
+import { PauseControls } from '@/components/pause-controls';
 /**
  * Apple Guideline 3.1.1 & 3.1.2-compliant subscription selector.
  *
@@ -41,7 +42,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
   const theme = useTheme();
   const router = useRouter();
   const { user, enabled: authEnabled } = useAuth();
-  const { state, setPremium, refreshEntitlement } = useDecisions();
+  const { state, membership, refreshEntitlement } = useDecisions();
 
   const [plans, setPlans] = useState<PremiumPlanOption[]>([]);
   const [selectedId, setSelectedId] = useState<string>(PREMIUM_PRODUCT_IDS.monthly);
@@ -111,9 +112,12 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
       }
 
       if (outcome.active) {
-        await setPremium(true);
+        if (!(await refreshEntitlement())) {
+          Alert.alert('Check membership', 'Open Settings to check saved time or refresh your access.');
+          return;
+        }
         setShowPlanSwitcher(false);
-        refreshEntitlement().catch(() => {});
+
         Alert.alert(
           `Welcome to ${APP_NAME} Premium`,
           'Your membership is active — enjoy unlimited likes and priority visibility.',
@@ -152,9 +156,12 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
       }
 
       if (outcome.active) {
-        await setPremium(true);
+        if (!(await refreshEntitlement())) {
+          Alert.alert('Check membership', 'Open Settings to check saved time or refresh your access.');
+          return;
+        }
         setShowPlanSwitcher(false);
-        refreshEntitlement().catch(() => {});
+
         Alert.alert('Purchases restored', `Your ${APP_NAME} Premium membership is active.`);
         onUnlocked?.();
       } else {
@@ -167,6 +174,8 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
       setBusy(null);
     }
   }
+
+  if (membership?.paused) return <PauseControls premiumOnly />;
 
   // Already Premium — offer direct Apple/Google subscription management, plus
   // an optional plan switcher on the full Premium tab so members (and App
@@ -183,9 +192,10 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
           </ThemedText>
         </View>
 
+        {membership?.active && membership.until && <PauseControls premiumOnly />}
         {isPurchasesConfigured ? (
           <>
-            <PressableScale
+            {!(membership?.active && membership.until) && <PressableScale
               onPress={() => {
                 openManageSubscriptions().catch(() => {});
               }}
@@ -193,7 +203,7 @@ export function PremiumPlans({ onUnlocked, compact = false }: PremiumPlansProps)
               accessibilityLabel="Manage subscription"
               style={[styles.secondaryButton, { borderColor: theme.border }]}>
               <ThemedText style={styles.secondaryLabel}>Manage subscription</ThemedText>
-            </PressableScale>
+            </PressableScale>}
 
             {!compact ? (
               <Pressable

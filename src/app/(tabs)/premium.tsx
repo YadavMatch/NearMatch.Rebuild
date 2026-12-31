@@ -12,7 +12,7 @@ import { useDecisions } from '@/store/decisions';
 export default function PremiumScreen() {
   const theme = useTheme();
   const { config } = useAppConfig();
-  const { state, likesRemaining } = useDecisions();
+  const { state, membership, likesRemaining } = useDecisions();
   const dailyLikeCap = config.dailyLikeCap;
 
   // Every benefit listed here is genuinely implemented and server-enforced
@@ -41,7 +41,7 @@ export default function PremiumScreen() {
 
           <View style={[styles.status, { backgroundColor: theme.verifiedPale }]}>
             <ThemedText style={[styles.statusText, { color: theme.verified }]}>
-              {state.premium
+              {membership?.paused ? "Premium paused — your remaining time is saved." : state.premium
                 ? 'You have Premium — unlimited likes & full admirer access.'
                 : likesRemaining === 0
                   ? 'You have used all your likes today.'

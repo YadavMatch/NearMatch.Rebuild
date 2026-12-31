@@ -14,14 +14,14 @@ import {
   useEffect,
   useMemo,
   useReducer,
+  useState,
   useRef,
   type ReactNode,
 } from 'react';
 
-import { getLivePremiumStatus } from '@/lib/purchases';
+import { useMembership } from '@/store/use-membership';
 import {
   blockUser,
-  fetchEntitlement,
   fetchMyDecisionsSnapshot,
   registerLike,
   registerPass,
@@ -124,7 +124,7 @@ function remove(list: string[], id: string): string[] {
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'hydrated':
-      return { ...action.state, hydrated: true };
+      return { ...action.state, premium: state.premium, hydrated: true };
     case 'decided': {
       const history = [
         ...state.history,
@@ -217,7 +217,7 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-type DecisionsValue = {
+type DecisionsValue = ReturnType<typeof useMembership> & {
   state: State;
   /** Ids to exclude from the deck: everyone already seen or blocked. */
   excludedIds: string[];
@@ -239,7 +239,7 @@ type DecisionsValue = {
   likesRemaining: number | null;
   /** False once a free account has used its daily likes. */
   canLike: boolean;
-  setPremium: (premium: boolean) => Promise<void>;
+
   /** Re-syncs Premium status from Supabase and StoreKit. */
   refreshEntitlement: () => Promise<boolean>;
   /** Records an 18+ declaration against the date of birth given. */
@@ -288,7 +288,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
             ageConfirmedAt: parsed.ageConfirmedAt ?? null,
             dateOfBirth: parsed.dateOfBirth ?? null,
             underageBlockedAt: parsed.underageBlockedAt ?? null,
-            premium: parsed.premium ?? false,
+            premium: false,
           },
         });
       })
@@ -418,24 +418,8 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const setPremium = useCallback(async (premium: boolean) => {
-    dispatch({ type: 'setPremium', premium });
-  }, []);
-
-  const refreshEntitlement = useCallback(async (): Promise<boolean> => {
-    if (!user) {
-      return false;
-    }
-    const [serverPremium, storePremium] = await Promise.all([
-      fetchEntitlement().catch(() => null),
-      getLivePremiumStatus(user.id).catch(() => null),
-    ]);
-    const active = Boolean(serverPremium || storePremium);
-    if (serverPremium !== null || storePremium !== null) {
-      dispatch({ type: 'setPremium', premium: active });
-    }
-    return active;
-  }, [user]);
+  const apply = useCallback((premium: boolean) => dispatch({ type: 'setPremium', premium }), []);
+  const { membership, updateMembership, membershipBusy, refreshEntitlement } = useMembership(user?.id, apply);
 
   // Clear per-account decisions and entitlement when signing out or switching
   // accounts so one account never inherits another's swipes, blocks, or tier.
@@ -459,17 +443,8 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       return;
     }
     let cancelled = false;
-    Promise.all([
-      fetchEntitlement().catch(() => null),
-      getLivePremiumStatus(user.id).catch(() => null),
-      fetchMyDecisionsSnapshot().catch(() => null),
-    ]).then(([serverPremium, storePremium, serverDecisions]) => {
-      if (cancelled) {
-        return;
-      }
-      if (serverPremium !== null || storePremium !== null) {
-        dispatch({ type: 'setPremium', premium: Boolean(serverPremium || storePremium) });
-      }
+    fetchMyDecisionsSnapshot().catch(() => null).then((serverDecisions) => {
+      if (cancelled) return;
       if (serverDecisions) {
         dispatch({
           type: 'syncedFromServer',
@@ -514,6 +489,11 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     ]);
   }, []);
 
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setClock(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
   const value = useMemo<DecisionsValue>(() => {
     const excludedIds = [...new Set([...state.liked, ...state.passed, ...state.blocked])];
     const last = state.history.at(-1);
@@ -522,11 +502,11 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
         !state.blocked.includes(last.profileId) &&
         (last.decision === 'pass' ||
           state.premium ||
-          Date.now() - new Date(last.at).getTime() < 5 * 60_000),
+          clock - new Date(last.at).getTime() < 5 * 60_000),
     );
 
     // Counted from the start of the UTC day, matching Postgres `date_trunc('day', now())`.
-    const startOfDay = new Date();
+    const startOfDay = new Date(clock);
     startOfDay.setUTCHours(0, 0, 0, 0);
     const likesUsedToday = state.history.filter(
       (entry) => entry.decision !== 'pass' && new Date(entry.at).getTime() >= startOfDay.getTime(),
@@ -540,7 +520,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
       likesUsedToday,
       likesRemaining: state.premium ? null : Math.max(0, dailyLikeCap - likesUsedToday),
       canLike: state.premium || likesUsedToday < dailyLikeCap,
-      setPremium,
+      membership, updateMembership, membershipBusy,
       refreshEntitlement,
       like,
       superLike,
@@ -580,6 +560,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     };
   }, [
     state,
+    clock,
     like,
     superLike,
     pass,
@@ -590,7 +571,7 @@ export function DecisionsProvider({ children }: { children: ReactNode }) {
     showWelcomeAgain,
     confirmAge,
     blockUnderage,
-    setPremium,
+    membership, updateMembership, membershipBusy,
     refreshEntitlement,
     dailyLikeCap,
   ]);
