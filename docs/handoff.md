@@ -464,3 +464,9 @@ Frozen time persists through normal expiry, paid extensions add time, and early 
 The store still bills and the admin expiry date remains the store term. Store management stays separate.
 No customer account was paused for testing. Run scripts/check-pauses.cjs with @electric-sql/pglite installed in a test environment.
 Typecheck, lint, isolated PostgreSQL timing tests and iOS export passed. Pending device tests with sandbox purchases, signed build and release.
+
+## 2026-12-31 · feature/v1.3-apple-signin · iOS release preparation
+
+Aligned Expo SDK 58 patch dependencies. Excluded the local AnyDesk alias from packaging.
+Owner CLI → signed EAS production build → TestFlight → review. Prior workflow credential failures require a release-authorized identity.
+Passed typecheck, lint, Expo install check, Doctor (20/20), workflow validation and iOS export. Device, Apple sandbox and review pending.
