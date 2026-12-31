@@ -342,3 +342,9 @@ Typecheck, lint, isolated PostgreSQL timing tests and iOS export passed. Pending
 Aligned Expo SDK 58 patch dependencies. Excluded the local AnyDesk alias from packaging.
 Owner CLI → signed EAS production build → TestFlight → review. Prior workflow credential failures require a release-authorized identity.
 Passed typecheck, lint, Expo install check, Doctor (20/20), workflow validation and iOS export. Device, Apple sandbox and review pending.
+
+## 2026-12-31 · feature/v1.3-apple-signin · 1.3.0 (20)
+
+Commit e262c6b → signed EAS build d5638da9-c51f-4ed4-a29c-4be36c600f9b → App Store Connect VALID → internal TestFlight IN_BETA_TESTING → WAITING_FOR_REVIEW at 23:34 IST. Submission ddf07a90-5541-4b6a-8d8e-141101806a8a. Manual release only.
+Dedicated free review login tested, Discovery hide/show RPC passed, simulated billing lifecycle passed in a rolled-back transaction. No existing subscription was altered.
+Pending before release: physical iPhone, Apple sign-in and real sandbox purchase/restore, freeze/renew/resume, refund and messaging. Instruments detected only the Mac. CoreSimulator unavailable. Maestro flow prepared but not executed (hosted job requires paid plan).

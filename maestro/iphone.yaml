@@ -1,0 +1,21 @@
+appId: com.nearmatch.rebuild
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Confirm your age & consent"
+    timeout: 45000
+- tapOn: "Day"
+- inputText: "12"
+- inputText: "05"
+- inputText: "1995"
+- tapOn: "Acknowledge and consent that I am 18 or older"
+- tapOn: "Confirm 18.*continue to sign in"
+- extendedWaitUntil:
+    visible: "I already have an account"
+    timeout: 20000
+- tapOn: "I already have an account"
+- assertVisible: "Email"
+- assertVisible: "Password"
+- tapOn: "Forgot password"
+- assertVisible: "Back to sign in"
