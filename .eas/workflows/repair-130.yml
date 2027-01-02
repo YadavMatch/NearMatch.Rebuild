@@ -1,0 +1,31 @@
+name: NearMatch 1.3.0 review repair
+on:
+  push:
+    branches: ['codex/review-130-ready-*']
+jobs:
+  check:
+    steps:
+      - uses: eas/checkout
+      - run: |
+          set -eu
+          node -e "const e=require('./app.json').expo;if(e.version!=='1.3.0'||e.ios.bundleIdentifier!=='com.nearmatch.rebuild')process.exit(1)"
+          bun install --frozen-lockfile
+          printf "%s\n" '/// <reference types="expo/types" />' > expo-env.d.ts
+          npm run typecheck
+          npm run lint -- --max-warnings 0
+          bunx expo install --check
+          bunx expo-doctor
+          bunx expo export --platform ios
+  signed:
+    needs: [check]
+    if: ${{ github.ref_name != 'codex/review-130-ready-test' && github.event_name == 'push' }}
+    type: build
+    params:
+      platform: ios
+      profile: production
+  upload:
+    needs: [signed]
+    type: submit
+    params:
+      build_id: ${{ needs.signed.outputs.build_id }}
+      profile: production

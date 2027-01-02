@@ -476,3 +476,8 @@ Passed typecheck, lint, Expo install check, Doctor (20/20), workflow validation 
 Commit e262c6b → signed EAS build d5638da9-c51f-4ed4-a29c-4be36c600f9b → App Store Connect VALID → internal TestFlight IN_BETA_TESTING → WAITING_FOR_REVIEW at 23:34 IST. Submission ddf07a90-5541-4b6a-8d8e-141101806a8a. Manual release only.
 Dedicated free review login tested, Discovery hide/show RPC passed, simulated billing lifecycle passed in a rolled-back transaction. No existing subscription was altered.
 Pending before release: physical iPhone, Apple sign-in and real sandbox purchase/restore, freeze/renew/resume, refund and messaging. Instruments detected only the Mac. CoreSimulator unavailable. Maestro flow prepared but not executed (hosted job requires paid plan).
+
+## 2027-01-01 · feature/v1.3-apple-signin · 1.3.0 rejection repairs
+
+Reviewed fix branch → codex/review-130-ready-* push → EAS validation → production iOS build → TestFlight upload. No main push or public OTA. Manual workflow runs and the reserved ready-test branch validate only.
+Cloud validation passed in run 01a2cd7c-5972-7d2e-a6c4-d3b57acfa233 after generating Expo types for clean checkouts. Signing requires the YadavMatch GitHub robot to have Release Manager. Actual replacement and Apple resubmission remain untested. Never trigger for pending or approved submissions. Preserve manual release.
